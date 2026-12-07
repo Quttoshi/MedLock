@@ -6,9 +6,15 @@
  */
 
 @layer components {
+  /* Focus ring for custom interactive elements that are not a .btn or .field */
+  .focus-ring:focus-visible {
+    outline: 2px solid rgb(var(--c-brand));
+    outline-offset: 2px;
+  }
+
   /* Buttons */
   .btn {
-    @apply inline-flex min-h-[40px] cursor-pointer select-none items-center justify-center gap-2 rounded-full border border-transparent px-5 text-sm font-semibold leading-none no-underline transition-colors duration-150;
+    @apply inline-flex min-h-[40px] cursor-pointer select-none items-center justify-center gap-2 rounded-control border border-transparent px-4 text-sm font-semibold leading-none no-underline transition-colors duration-150;
   }
   .btn:focus-visible,
   .link:focus-visible {
@@ -23,7 +29,7 @@
     @apply bg-brand text-brand-on hover:bg-brand-strong;
   }
   .btn-secondary {
-    @apply border-ink bg-transparent text-ink hover:bg-ink/5;
+    @apply border-line-strong bg-transparent text-ink hover:bg-ink/5;
   }
   .btn-ghost {
     @apply bg-transparent text-ink hover:bg-ink/5;
@@ -32,16 +38,17 @@
     @apply bg-bad text-surface hover:opacity-90;
   }
   .btn-sm {
-    @apply min-h-[36px] px-3.5 text-[13px];
+    @apply min-h-[36px] px-3 text-sm;
   }
   .btn-lg {
-    @apply min-h-[48px] px-7 text-[15px];
+    @apply min-h-[48px] px-6 text-base;
   }
 
   /* Form fields. The border uses line-strong so it is visible enough to meet
-     the 3:1 rule for controls, which the lighter divider color is not. */
+     the 3:1 rule for controls, which the lighter divider color is not. The
+     text is 16px so phones do not zoom in on focus. */
   .field {
-    @apply block min-h-[44px] md:min-h-[40px] w-full rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-base md:text-sm text-ink placeholder:text-muted;
+    @apply block min-h-[44px] w-full rounded-control border border-line-strong bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-muted;
   }
   .field:focus-visible {
     outline: 2px solid rgb(var(--c-brand));
@@ -58,24 +65,26 @@
     @apply mb-1.5 block text-sm font-semibold text-ink;
   }
   .field-hint {
-    @apply mt-1.5 text-xs leading-5 text-muted;
+    @apply mt-1.5 text-sm leading-5 text-muted;
   }
   .field-error {
-    @apply mt-1.5 text-xs font-semibold leading-5 text-bad-ink;
+    @apply mt-1.5 text-sm font-semibold leading-5 text-bad-ink;
   }
 
-  /* Cards and panels */
+  /* Cards and panels. A card is a soft rounded surface with a hairline border
+     and one gentle shadow. */
   .card {
-    @apply rounded-card border border-line bg-surface;
+    @apply rounded-card border border-line bg-surface shadow-card;
   }
   .card-pad {
     @apply p-6 md:p-8;
   }
+  /* Kept for existing pages. The shadow is already part of .card. */
   .card-lift {
     @apply shadow-card;
   }
   .card-inset {
-    @apply rounded-2xl bg-inset;
+    @apply rounded-card bg-inset;
   }
   .panel-deep {
     @apply rounded-card bg-deep text-deep-on;
@@ -95,6 +104,9 @@
   .pill-bad {
     @apply bg-bad-subtle text-bad-ink;
   }
+  .pill-info {
+    @apply bg-info-subtle text-info-ink;
+  }
   .pill-plain {
     @apply bg-plain-subtle text-plain-ink;
   }
@@ -102,12 +114,26 @@
     @apply bg-brand-subtle text-brand;
   }
 
-  /* Text helpers */
+  /* Type. Headings use the display font. .h1 is the page title, .h2 a section
+     title, .h3 a card title. .display stays for inline use at any size. */
   .display {
-    @apply font-display font-semibold tracking-tight;
+    @apply font-display font-bold tracking-tight;
+  }
+  .display em {
+    font-style: normal;
+    color: rgb(var(--c-brand));
+  }
+  .h1 {
+    @apply font-display text-2xl font-bold leading-tight tracking-tight text-ink sm:text-[2rem];
+  }
+  .h2 {
+    @apply font-display text-2xl font-bold leading-snug tracking-tight text-ink;
+  }
+  .h3 {
+    @apply font-display text-xl font-bold leading-snug tracking-tight text-ink;
   }
   .eyebrow {
-    @apply text-xs font-bold uppercase tracking-[0.12em] text-muted;
+    @apply text-xs font-bold uppercase tracking-[0.1em] text-muted;
   }
   .hash {
     @apply break-all font-mono text-xs leading-5 text-muted;

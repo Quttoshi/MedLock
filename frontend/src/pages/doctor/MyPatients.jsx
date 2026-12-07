@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { Link } from "react-router-dom";
 import { Users, ChevronRight, Search } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -31,17 +32,15 @@ function MyPatients() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-        <div>
-          <h1 className="display text-3xl text-ink">
-            Your <em>patients</em>
-          </h1>
-          <p className="mt-1 text-sm text-muted">Patients who have approved your access to their records.</p>
-        </div>
-        <Link to="/doctor/access-requests" className="btn btn-primary btn-sm">
-          Request access
-        </Link>
-      </div>
+      <PageHeader
+        title="Your patients"
+        subtitle="Patients who have approved your access to their records."
+        actions={
+          <Link to="/doctor/access-requests" className="btn btn-primary btn-sm">
+            Request access
+          </Link>
+        }
+      />
 
       {/* The search only filters the list already on screen, no extra call. */}
       {patients.length > 5 && (

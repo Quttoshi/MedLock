@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
 import PasswordInput from "../../components/PasswordInput";
 import AuthShell from "../../components/shell/AuthShell";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import AuthAlert from "../../components/shell/AuthAlert";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -111,40 +111,34 @@ function LoginPage() {
   // ── Render ───────────────────────────────────────────
   return (
     <AuthShell>
-      <h1 className="display text-[40px] leading-tight text-ink">Welcome back</h1>
-      <p className="mt-2 text-sm text-muted">Sign in to your MedLock account.</p>
+      <h1 className="h1">Welcome back</h1>
+      <p className="mt-2 text-base text-muted">Sign in to your MedLock account.</p>
 
       {registered && (
-        <div role="status" className="mt-6 flex items-start gap-2.5 rounded-xl bg-ok-subtle p-3.5 text-sm font-semibold text-ok-ink">
-          <CheckCircle2 aria-hidden="true" size={18} className="mt-0.5 flex-shrink-0" />
-          <span>
-            {verifyEmail
-              ? `Account created. We sent a confirmation link to ${registeredEmail || "your email"}. Click it, then sign in.`
-              : "Account created successfully. Please sign in."}
-          </span>
-        </div>
+        <AuthAlert tone="ok">
+          {verifyEmail
+            ? `Account created. We sent a confirmation link to ${registeredEmail || "your email"}. Click it, then sign in.`
+            : "Account created successfully. Please sign in."}
+        </AuthAlert>
       )}
 
       {serverError && (
-        <div role="alert" className="mt-6 flex items-start gap-2.5 rounded-xl bg-bad-subtle p-3.5 text-sm font-semibold text-bad-ink">
-          <AlertCircle aria-hidden="true" size={18} className="mt-0.5 flex-shrink-0" />
-          <div>
-            {serverError}
-            {needsVerification && (
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={resending}
-                  className="link disabled:opacity-50"
-                >
-                  {resending ? "Sending..." : "Resend confirmation email"}
-                </button>
-                {resendMessage && <p className="mt-1 font-normal text-ink-soft">{resendMessage}</p>}
-              </div>
-            )}
-          </div>
-        </div>
+        <AuthAlert tone="bad">
+          {serverError}
+          {needsVerification && (
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="link disabled:opacity-50"
+              >
+                {resending ? "Sending..." : "Resend confirmation email"}
+              </button>
+              {resendMessage && <p className="mt-1 font-normal text-ink-soft">{resendMessage}</p>}
+            </div>
+          )}
+        </AuthAlert>
       )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">

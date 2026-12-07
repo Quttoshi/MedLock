@@ -1,34 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { ChevronRight, ShieldCheck, Upload, FileText, Users } from "lucide-react";
+import { ChevronRight, ShieldCheck, Upload, FileText, Users, Clock, UserCheck, UserPlus, FileUp } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getMCDoctors, getMCReports, getAffiliationRequests } from "../../api/medicalCenter";
 import StatusPill from "../../components/ui/StatusPill";
+import PageHeader from "../../components/ui/PageHeader";
+import StatTile from "../../components/ui/StatTile";
+import AttentionCard from "../../components/ui/AttentionCard";
+import EmptyState from "../../components/ui/EmptyState";
+import DataTable from "../../components/ui/DataTable";
+import Card, { Section } from "../../components/ui/Card";
 import { parseServerDate } from "../../utils/dates";
 
 const TYPE_LABELS = { hospital: "Hospital", clinic: "Clinic", lab: "Diagnostic lab" };
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-
-function Fact({ label, value }) {
-  return (
-    <div className="min-w-0 xl:border-l xl:border-line xl:pl-4 xl:first:border-l-0 xl:first:pl-0">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="mt-0.5 text-sm font-semibold text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function SectionHead({ id, title, action }) {
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3 border-b border-line pb-2">
-      <h2 id={id} className="display text-xl text-ink">
-        {title}
-      </h2>
-      {action}
-    </div>
-  );
-}
 
 function shortDate(value) {
   if (!value) return "-";
@@ -61,157 +45,165 @@ function MCDashboardHome() {
     }
   }, [token, isLab]);
 
-  const dash = (v) => (v === null ? "-" : v);
+  const loading = reports === null;
   const pendingReports = reports ? reports.filter((r) => !r.is_approved).length : 0;
   const recent = reports
     ? [...reports].sort((a, b) => parseServerDate(b.uploaded_at) - parseServerDate(a.uploaded_at)).slice(0, 5)
     : [];
 
   const actions = [
-    { label: "Upload a report", description: "Add a report or imaging study for a patient", path: "/mc/upload", Icon: Upload },
     { label: "Uploaded reports", description: "Everything your center has uploaded", path: "/mc/reports", Icon: FileText },
     ...(isLab ? [] : [{ label: "Your doctors", description: "Doctors affiliated with your center", path: "/mc/doctors", Icon: Users }]),
   ];
 
+  const columns = [
+    { key: "uploaded", header: "Uploaded", render: (r) => <span className="whitespace-nowrap text-muted">{shortDate(r.uploaded_at)}</span> },
+    {
+      key: "file",
+      header: "File",
+      primary: true,
+      render: (r) => <span className="font-semibold text-ink">{r.original_filename || "Report"}</span>,
+    },
+    { key: "patient", header: "Patient", hideBelow: "md", render: (r) => r.patient_name || r.patient_email || "-" },
+    {
+      key: "status",
+      header: "Status",
+      render: (r) => (
+        <StatusPill tone={r.is_approved ? "ok" : "warn"}>{r.is_approved ? "Approved" : "Pending approval"}</StatusPill>
+      ),
+    },
+  ];
+
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <section className="overflow-hidden rounded-lg border border-line bg-surface" aria-labelledby="center-name">
-        <div className="p-5">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 id="center-name" className="display text-3xl text-ink">
-              {user?.name}
-            </h1>
-            <span className="text-sm text-muted">
-              {TYPE_LABELS[profile?.center_type] ?? "Medical center"}
-              {user?.email ? ` · ${user.email}` : ""}
-            </span>
-          </div>
-          {profile?.licence_label && (
-            <span className="pill pill-ok mt-3">
+      <PageHeader
+        title={user?.name ?? "Your center"}
+        subtitle={`${TYPE_LABELS[profile?.center_type] ?? "Medical center"}${user?.email ? ` · ${user.email}` : ""}`}
+        actions={
+          profile?.licence_label && (
+            <span className="pill pill-ok">
               <ShieldCheck aria-hidden="true" size={14} />
               {profile.licence_label}
             </span>
-          )}
-          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 sm:grid-cols-4">
-            {!isLab && <Fact label="Affiliated doctors" value={dash(doctors && doctors.length)} />}
-            {!isLab && (
-              <Fact label="Verified doctors" value={dash(doctors && doctors.filter((d) => d.is_verified).length)} />
-            )}
-            <Fact label="Reports uploaded" value={dash(reports && reports.length)} />
-            <Fact label="Awaiting patient approval" value={dash(reports && pendingReports)} />
-          </dl>
-        </div>
-      </section>
+          )
+        }
+      />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* Upload is what a center does most, so it comes first and stands out. */}
+      <Link
+        to="/mc/upload"
+        className="focus-ring group flex flex-col items-start gap-4 rounded-card border-2 border-dashed border-brand/50 bg-brand-subtle p-5 transition-colors hover:border-brand sm:flex-row sm:items-center sm:p-6"
+      >
+        <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-card bg-brand text-brand-on">
+          <FileUp aria-hidden="true" size={28} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="h3 block">Upload a report for a patient</span>
+          <span className="mt-1 block text-sm text-ink-soft">
+            Add a lab report, a prescription or an imaging study. The patient approves it before it joins their record.
+          </span>
+        </span>
+        <span className="btn btn-primary">
+          <Upload aria-hidden="true" size={16} />
+          Upload a report
+        </span>
+      </Link>
+
+      <div className={`grid grid-cols-2 gap-4 ${isLab ? "lg:grid-cols-2" : "lg:grid-cols-4"}`}>
+        {!isLab && (
+          <StatTile icon={Users} label="Affiliated doctors" value={doctors?.length} loading={doctors === null} to="/mc/doctors" />
+        )}
+        {!isLab && (
+          <StatTile
+            icon={UserCheck}
+            tone="ok"
+            label="Verified doctors"
+            value={doctors?.filter((d) => d.is_verified).length}
+            loading={doctors === null}
+          />
+        )}
+        <StatTile icon={FileText} label="Reports uploaded" value={reports?.length} loading={loading} to="/mc/reports" />
+        <StatTile
+          icon={Clock}
+          tone={pendingReports > 0 ? "warn" : "ok"}
+          label="Awaiting patient approval"
+          value={pendingReports}
+          loading={loading}
+        />
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
           {affiliations.length > 0 && (
-            <section aria-labelledby="sec-attention">
-              <SectionHead id="sec-attention" title="Needs your attention" />
-              <div className="flex flex-col gap-3 rounded-lg border border-l-4 border-line border-l-warn bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-semibold text-ink">
-                    {affiliations.length === 1
-                      ? "1 doctor asked to join your center"
-                      : `${affiliations.length} doctors asked to join your center`}
-                  </p>
-                  <p className="text-sm text-muted">Check the licence number, then approve or decline.</p>
-                </div>
-                <Link to="/mc/doctors" className="btn btn-primary btn-sm">
-                  Review requests
-                </Link>
-              </div>
-            </section>
+            <Section id="sec-attention" title="Needs your attention">
+              <AttentionCard
+                tone="warn"
+                icon={UserPlus}
+                title={
+                  affiliations.length === 1
+                    ? "1 doctor asked to join your center"
+                    : `${affiliations.length} doctors asked to join your center`
+                }
+                action={
+                  <Link to="/mc/doctors" className="btn btn-primary btn-sm">
+                    Review requests
+                  </Link>
+                }
+              >
+                Check the licence number, then approve or decline.
+              </AttentionCard>
+            </Section>
           )}
 
-          <section aria-labelledby="sec-recent">
-            <SectionHead
-              id="sec-recent"
-              title="Recent uploads"
-              action={
-                <Link to="/mc/upload" className="btn btn-primary btn-sm">
-                  <Upload aria-hidden="true" size={15} />
-                  Upload a report
-                </Link>
-              }
-            />
-            {reports && recent.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">
-                Reports you upload for patients will appear here.
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">Latest reports uploaded by your medical center</caption>
-                  <thead className="bg-inset">
-                    <tr>
-                      {["Uploaded", "File", "Patient", "Status"].map((h) => (
-                        <th
-                          key={h}
-                          scope="col"
-                          className={`px-4 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted ${
-                            h === "Patient" ? "hidden sm:table-cell" : ""
-                          }`}
-                        >
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {recent.map((r) => (
-                      <tr key={r.id}>
-                        <td className="whitespace-nowrap px-4 py-3 text-muted">{shortDate(r.uploaded_at)}</td>
-                        <td className="px-4 py-3">
-                          <span className="block font-semibold text-ink">{r.original_filename || "Report"}</span>
-                          <span className="block text-xs text-muted sm:hidden">{r.patient_name || r.patient_email || "-"}</span>
-                        </td>
-                        <td className="hidden px-4 py-3 text-ink-soft sm:table-cell">{r.patient_name || r.patient_email || "-"}</td>
-                        <td className="px-4 py-3">
-                          <StatusPill tone={r.is_approved ? "ok" : "warn"}>
-                            {r.is_approved ? "Approved" : "Pending approval"}
-                          </StatusPill>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {reports && reports.length > recent.length && (
-              <p className="mt-2 text-right text-sm">
-                <Link to="/mc/reports" className="link">
+          <Section
+            id="sec-recent"
+            title="Recent uploads"
+            action={
+              reports && reports.length > recent.length ? (
+                <Link to="/mc/reports" className="link text-sm">
                   All {reports.length} reports
                 </Link>
-              </p>
-            )}
-          </section>
+              ) : null
+            }
+          >
+            <DataTable
+              caption="Latest reports uploaded by your medical center"
+              columns={columns}
+              rows={recent}
+              loading={loading}
+              empty={
+                <EmptyState icon={FileText} title="No uploads yet">
+                  Reports you upload for patients will appear here.
+                </EmptyState>
+              }
+            />
+          </Section>
         </div>
 
         <aside className="grid content-start gap-6" aria-label="Shortcuts">
-          <section aria-labelledby="sec-actions">
-            <SectionHead id="sec-actions" title="Shortcuts" />
-            <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-              {actions.map((a) => {
-                const ActionIcon = a.Icon;
-                return (
-                  <li key={a.path}>
-                    <Link
-                      to={a.path}
-                      className={`flex items-center gap-3 px-4 py-3 transition-colors hover:bg-inset ${focusRing}`}
-                    >
-                      <ActionIcon aria-hidden="true" size={18} className="flex-shrink-0 text-brand" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-ink">{a.label}</span>
-                        <span className="block text-xs text-muted">{a.description}</span>
-                      </span>
-                      <ChevronRight aria-hidden="true" size={16} className="flex-shrink-0 text-muted" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <Section id="sec-actions" title="Shortcuts">
+            <Card padded={false}>
+              <ul className="divide-y divide-line">
+                {actions.map((a) => {
+                  const ActionIcon = a.Icon;
+                  return (
+                    <li key={a.path}>
+                      <Link to={a.path} className="focus-ring flex items-center gap-3 px-4 py-3 transition-colors hover:bg-inset">
+                        <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-control bg-brand-subtle text-brand">
+                          <ActionIcon aria-hidden="true" size={18} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-ink">{a.label}</span>
+                          <span className="block text-xs text-muted">{a.description}</span>
+                        </span>
+                        <ChevronRight aria-hidden="true" size={16} className="flex-shrink-0 text-muted" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          </Section>
 
           <div className="panel-deep flex gap-3 p-4">
             <ShieldCheck aria-hidden="true" size={20} className="mt-0.5 flex-shrink-0 text-deep-on-muted" />

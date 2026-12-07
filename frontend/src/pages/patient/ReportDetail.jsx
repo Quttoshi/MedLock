@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Download, ShieldCheck, ExternalLink } from "lucide-react";
+import { Download, ShieldCheck, ExternalLink } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
 import IntegrityCheck from "../../components/IntegrityCheck";
@@ -11,6 +11,7 @@ import { getMyReportResults } from "../../api/results";
 import { imagingDownloadName } from "../../utils/imaging";
 import StatusPill from "../../components/ui/StatusPill";
 import { sourceLabel } from "../../adapters/patientStory";
+import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { parseServerDate } from "../../utils/dates";
 
 function BlockchainBadge({ logs }) {
@@ -141,10 +142,7 @@ function ReportDetail() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
 
-      <Link to="/patient/reports" className="link inline-flex items-center gap-2 text-sm no-underline hover:underline">
-        <ArrowLeft aria-hidden="true" size={16} />
-        Back to your records
-      </Link>
+      <Breadcrumbs items={[{ label: "Records", to: "/patient/reports" }, { label: "Report" }]} />
 
       {/* Header */}
       <section className="card card-pad">

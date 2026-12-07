@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { Check, X, Clock, FileText, ShieldCheck, ShieldAlert, Share2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
@@ -291,19 +292,16 @@ function AccessRequests() {
       )}
 
       {/* Header */}
-      <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-        Who can see your <em>records</em>
-      </h1>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
-          Doctors ask, and you decide. You can also share your records with a doctor yourself, for example before a
-          visit. Access lasts 30 days, you can take it back at any time, and every decision is logged.
-        </p>
-        <button type="button" onClick={() => setSharing(true)} className="btn btn-primary">
-          <Share2 aria-hidden="true" size={18} />
-          Share with a doctor
-        </button>
-      </div>
+      <PageHeader
+        title="Who can see your records"
+        subtitle="Doctors ask, and you decide. You can also share your records with a doctor yourself, for example before a visit. Access lasts 30 days, you can take it back at any time, and every decision is logged."
+        actions={
+          <button type="button" onClick={() => setSharing(true)} className="btn btn-primary">
+            <Share2 aria-hidden="true" size={18} />
+            Share with a doctor
+          </button>
+        }
+      />
 
       {sharing && (
         <ShareRecordsDialog token={token} onClose={() => setSharing(false)} onShared={handleShared} />

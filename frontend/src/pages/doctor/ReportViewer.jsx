@@ -18,6 +18,7 @@ import ReportThreads from "../../components/ReportThreads";
 import ReportResults from "../../components/results/ReportResults";
 import { getPatientReportResults } from "../../api/results";
 import { getActiveEmergencies } from "../../api/emergency";
+import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { parseServerDate } from "../../utils/dates";
 
 function ReportViewer() {
@@ -191,10 +192,13 @@ function ReportViewer() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
 
-      <Link to={`/doctor/patients/${patientId}/reports?tab=reports`} className="link inline-flex items-center gap-2 text-sm no-underline hover:underline">
-        <ArrowLeft aria-hidden="true" size={16} />
-        Back to records
-      </Link>
+      <Breadcrumbs
+        items={[
+          { label: "Patients", to: "/doctor/patients" },
+          { label: "Patient record", to: `/doctor/patients/${patientId}/reports?tab=reports` },
+          { label: "Report" },
+        ]}
+      />
 
       {/* Header */}
       <section className="card card-pad">

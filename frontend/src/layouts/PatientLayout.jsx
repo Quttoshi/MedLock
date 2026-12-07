@@ -1,25 +1,22 @@
 import { Outlet } from "react-router-dom";
 import PatientTopNav from "../components/shell/PatientTopNav";
+import MobileTabBar from "../components/shell/MobileTabBar";
+import SkipLink from "../components/shell/SkipLink";
 import { NotificationProvider } from "../context/NotificationContext";
 import "../styles/dash.css";
 
-// Patient shell: a top bar with the four areas, then the page. The look comes
-// from styles/dash.css (the .dash class). Routes, the auth guard in App.jsx
-// and the notification provider are unchanged.
+// Patient shell: a top bar (plus a bottom tab bar on phones), then the page.
+// Routes, the auth guard in App.jsx and the notification provider are unchanged.
 function PatientLayout() {
   return (
     <NotificationProvider>
-      <div className="dash min-h-screen bg-canvas font-sans text-ink">
-        <a
-          href="#main"
-          className="sr-only rounded-md bg-deep px-4 py-2 text-sm font-semibold text-deep-on focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
-        >
-          Skip to content
-        </a>
+      <div className="dash min-h-screen bg-canvas pb-20 font-sans text-ink md:pb-0">
+        <SkipLink />
         <PatientTopNav />
         <main id="main" className="app-main mx-auto w-full max-w-[1280px]">
           <Outlet />
         </main>
+        <MobileTabBar />
       </div>
     </NotificationProvider>
   );

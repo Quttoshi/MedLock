@@ -1,100 +1,13 @@
 /*
- * Look of the sign in, register, role select and email confirmation screens.
- * Everything is scoped under .auth, so no other page is affected. It only
- * changes colours, fonts, shapes and spacing. The forms themselves are not
- * touched. The two fonts are the same files the landing page uses.
+ * Layout of the sign in, register, role select and email confirmation
+ * screens, scoped under .auth. Buttons, fields and cards use the shared
+ * styles from components.css. The brand panel stays dark in both themes, so
+ * it sets its own accent colours from the dark palette values.
  */
-
-@font-face {
-  font-family: 'Plus Jakarta Sans';
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url('/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Nunito Sans';
-  font-style: normal;
-  font-weight: 200 1000;
-  font-display: swap;
-  src: url('/fonts/nunito-sans-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/* Same brand colours as the landing page. These replace the tokens inside
-   .auth only, and the dark set follows the theme switch. */
-.auth {
-  --c-canvas: 255 255 255;
-  --c-brand: 29 107 96;
-  --c-brand-strong: 21 84 75;
-  --c-brand-subtle: 227 245 241;
-  font-family: 'Nunito Sans', 'Source Sans 3', system-ui, sans-serif;
-  font-size: 1.0625rem;
-}
-
-[data-theme='dark'] .auth {
-  --c-canvas: 10 19 16;
-  --c-brand: 95 203 190;
-  --c-brand-strong: 134 219 207;
-  --c-brand-subtle: 18 48 44;
-}
-
-.auth .display {
-  font-family: 'Plus Jakarta Sans', 'Source Sans 3', system-ui, sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.auth h1.display {
-  font-size: clamp(1.875rem, 1.4rem + 1.6vw, 2.5rem);
-  line-height: 1.1;
-}
-
-/* Shapes: pill buttons and softer fields, like the landing page. */
-.auth .btn {
-  min-height: 3rem;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.auth .btn-lg {
-  min-height: 3.25rem;
-  font-size: 1.0625rem;
-}
-
-.auth .btn-secondary {
-  border-width: 2px;
-}
-
-.auth .field {
-  min-height: 3rem;
-  border-radius: 0.875rem;
-  font-size: 1rem;
-}
-
-.auth .field-label {
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-
-.auth .field-hint,
-.auth .field-error {
-  font-size: 0.875rem;
-}
-
-.auth .card {
-  border-radius: 1.5rem;
-}
-
-.auth .link {
-  font-weight: 700;
-}
 
 .auth-page {
   min-height: 100vh;
-  background: rgb(var(--c-canvas));
+  background: rgb(var(--c-surface));
   color: rgb(var(--c-ink));
 }
 
@@ -109,8 +22,10 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 1.25rem;
-  background: #12211d;
-  color: #ffffff;
+  --auth-accent: 95 203 190;
+  --auth-accent-soft: 168 230 221;
+  background: rgb(var(--c-deep));
+  color: rgb(var(--c-on-deep));
 }
 
 .auth-aside-img {
@@ -127,7 +42,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgba(14, 30, 26, 0.8);
+  background: rgb(var(--c-deep) / 0.8);
 }
 
 .auth-head {
@@ -141,18 +56,26 @@
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  color: #ffffff;
+  color: rgb(var(--c-on-deep));
   font-size: 1.625rem;
   line-height: 1;
 }
 
 .auth-logo span {
+  font-weight: 800;
+}
+
+.auth-logo span span {
   font-weight: 600;
-  color: #a8e6dd;
+  color: rgb(var(--auth-accent-soft));
+}
+
+.auth-accent {
+  color: rgb(var(--auth-accent));
 }
 
 .auth-logo:focus-visible {
-  outline: 3px solid #a8e6dd;
+  outline: 3px solid rgb(var(--auth-accent-soft));
   outline-offset: 4px;
   border-radius: 0.5rem;
 }
@@ -166,18 +89,18 @@
   margin: 0;
   font-size: clamp(2.25rem, 1.4rem + 2.2vw, 3.25rem);
   line-height: 1.05;
-  color: #ffffff;
+  color: rgb(var(--c-on-deep));
 }
 
 .auth-pitch h2 span {
-  color: #a8e6dd;
+  color: rgb(var(--auth-accent-soft));
 }
 
 .auth-pitch p {
   max-width: 24rem;
   margin: 1.25rem 0 0;
   line-height: 1.6;
-  color: #e6f0ec;
+  color: rgb(var(--c-on-deep-soft));
 }
 
 .auth-facts {
@@ -191,7 +114,7 @@
   align-items: center;
   gap: 0.75rem;
   font-size: 0.9375rem;
-  color: #e6f0ec;
+  color: rgb(var(--c-on-deep-soft));
 }
 
 .auth-facts li + li {
@@ -200,7 +123,7 @@
 
 .auth-facts svg {
   flex: 0 0 auto;
-  color: #5fcbbe;
+  color: rgb(var(--auth-accent));
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,6 +139,10 @@
 .auth-main > div {
   width: 100%;
   max-width: 28rem;
+}
+
+.auth-main > .auth-wide {
+  max-width: 36rem;
 }
 
 @media (min-width: 640px) {

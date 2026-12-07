@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getAdminAuditLogs } from "../../api/admin";
@@ -52,12 +53,7 @@ function AuditLogs() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-        Audit <em>logs</em>
-      </h1>
-      <p className="mt-3 text-sm text-muted">
-        Activity across the platform. Read only, and it never includes record content.
-      </p>
+      <PageHeader title="Audit logs" subtitle="Activity across the platform. Read only, and it never includes record content." />
 
       <div className="mt-5">
         <FilterChips label="Filter by activity" options={CATEGORY_OPTIONS} value={category} onChange={changeCategory} />

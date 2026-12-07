@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { User, Stethoscope, Building2, ChevronRight } from "lucide-react";
+import { User, Stethoscope, Building2, ArrowRight } from "lucide-react";
 import AuthShell from "../../components/shell/AuthShell";
 
 const roles = [
@@ -8,7 +8,7 @@ const roles = [
     title: "Patient",
     description: "Keep your medical records in one place and control who can see them.",
     Icon: User,
-    badge: null,
+    badge: "Instant access",
   },
   {
     key: "doctor",
@@ -28,38 +28,42 @@ const roles = [
 
 function RoleSelectPage() {
   return (
-    <AuthShell>
-      <h1 className="display text-[40px] leading-tight text-ink">Join MedLock</h1>
-      <p className="mt-2 text-sm text-muted">Choose how you will use it.</p>
+    <AuthShell wide>
+      <h1 className="h1">Join MedLock</h1>
+      <p className="mt-2 text-base text-muted">Choose how you will use it. You can only pick one role per account.</p>
 
-      <ul className="mt-6 space-y-3">
+      <ul className="mt-8 space-y-4">
         {roles.map((role) => {
           const { key, title, description, badge } = role;
           const RoleIcon = role.Icon;
           return (
-          <li key={key}>
-            <Link
-              to={`/register/${key}`}
-              className="card flex items-center gap-4 p-5 transition-colors hover:border-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            >
-              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-brand-subtle text-brand">
-                <RoleIcon aria-hidden="true" size={24} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-base font-bold text-ink">{title}</span>
-                  {badge && <span className="pill pill-plain !py-0.5 !text-xs">{badge}</span>}
+            <li key={key}>
+              <Link
+                to={`/register/${key}`}
+                className="card card-lift focus-ring group flex transition-colors hover:border-brand motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 items-start gap-4 p-5 sm:items-center sm:gap-5 sm:p-6"
+              >
+                <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-card bg-brand-subtle text-brand">
+                  <RoleIcon aria-hidden="true" size={28} />
                 </span>
-                <span className="mt-1 block text-sm leading-5 text-muted">{description}</span>
-              </span>
-              <ChevronRight aria-hidden="true" size={18} className="flex-shrink-0 text-muted" />
-            </Link>
-          </li>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="h3">{title}</span>
+                    <span className="pill pill-plain">{badge}</span>
+                  </span>
+                  <span className="mt-1.5 block text-sm leading-6 text-muted">{description}</span>
+                </span>
+                <ArrowRight
+                  aria-hidden="true"
+                  size={20}
+                  className="hidden flex-shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-brand sm:block"
+                />
+              </Link>
+            </li>
           );
         })}
       </ul>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}
         <Link to="/login" className="link">Sign in</Link>
       </p>

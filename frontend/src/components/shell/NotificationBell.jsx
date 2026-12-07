@@ -35,9 +35,9 @@ export default function NotificationBell({ notificationsPath }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-14 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        <div className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-card border border-line bg-surface shadow-card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <p className="display text-xl text-ink">Notifications</p>
+            <p className="h3 !text-lg">Notifications</p>
             {unreadCount > 0 && (
               <button
                 type="button"
