@@ -1,0 +1,102 @@
+{
+ "tag": "reader_base_medtext_gt",
+ "split": "test",
+ "pages": 181,
+ "boxes": "gt",
+ "reader": "/content/drive/MyDrive/rx_models/reader_base_medtext/best",
+ "drug_list": "drug_names.csv",
+ "drug_list_size": 204,
+ "seconds": 61,
+ "medicine": {
+  "true_medicines": 610,
+  "name_correct": 0.3803,
+  "name_precision": 0.3803,
+  "read_correct": 0.1787,
+  "cer_of_found": 0.4103,
+  "found": 1.0,
+  "extra_boxes": 0,
+  "in_drug_list": {
+   "share": 0.5066,
+   "name_correct": 0.6861
+  },
+  "not_in_drug_list": {
+   "name_correct": 0.0664,
+   "read_correct": 0.0831
+  },
+  "review": {
+   "share_flagged": 0.9,
+   "accuracy_when_accepted": 0.9508,
+   "accuracy_when_flagged": 0.3169,
+   "accepted": 61,
+   "flagged": 549,
+   "extra_boxes_accepted": 0
+  }
+ },
+ "dose_en": {
+  "n": 228,
+  "cer": 0.4967,
+  "exact": 0.2719
+ },
+ "dose_ur": {
+  "n": 478,
+  "exact_set_accuracy": 0.6172,
+  "macro_f1": 0.6991,
+  "micro_f1": 0.7837,
+  "per_label": {
+   "morning": {
+    "f1": 0.8584,
+    "support": 115
+   },
+   "noon": {
+    "f1": 0.4783,
+    "support": 27
+   },
+   "evening": {
+    "f1": 0.8323,
+    "support": 78
+   },
+   "night": {
+    "f1": 0.6941,
+    "support": 73
+   },
+   "daily": {
+    "f1": 0.8075,
+    "support": 132
+   },
+   "after_meal": {
+    "f1": 0.6667,
+    "support": 27
+   },
+   "before_meal": {
+    "f1": 0.4571,
+    "support": 15
+   },
+   "continue": {
+    "f1": 0.747,
+    "support": 48
+   },
+   "days": {
+    "f1": 0.7789,
+    "support": 50
+   },
+   "weeks_months": {
+    "f1": 0.5098,
+    "support": 23
+   },
+   "count": {
+    "f1": 0.8605,
+    "support": 218
+   },
+   "as_needed": {
+    "f1": 0.0,
+    "support": 0
+   }
+  }
+ },
+ "linking": {
+  "doses": 711,
+  "unlinked_doses": 53,
+  "medicines_without_dose": 203,
+  "medicines": 610
+ }
+}
