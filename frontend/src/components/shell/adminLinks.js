@@ -8,3 +8,12 @@ export const ADMIN_LINKS = [
   { label: "Emergency", to: "/admin/emergency", Icon: Siren },
   { label: "Audit", to: "/admin/audit-logs", Icon: ScrollText },
 ];
+
+const byTo = (...paths) => ADMIN_LINKS.filter((l) => paths.includes(l.to));
+
+// The sidebar groups: what needs an admin's decision, then what to keep an eye on.
+export const ADMIN_GROUPS = [
+  { links: byTo("/admin/dashboard") },
+  { label: "Review", links: byTo("/admin/users", "/admin/doctors", "/admin/medical-centers") },
+  { label: "Monitor", links: byTo("/admin/emergency", "/admin/audit-logs") },
+];

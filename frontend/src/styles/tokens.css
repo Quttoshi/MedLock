@@ -1,5 +1,6 @@
 /*
- * MedLock design tokens (Template A).
+ * MedLock design tokens. This file is the single source for colour, shape and
+ * elevation. No other stylesheet re-declares these values.
  *
  * Colors are stored as space separated RGB channels so Tailwind can apply
  * opacity, for example bg-brand/10. Use them through Tailwind classes such as
@@ -14,20 +15,20 @@
  */
 
 :root {
-  --c-canvas: 238 242 240; /* #EEF2F0 */
+  --c-canvas: 244 248 246; /* #F4F8F6 */
   --c-surface: 255 255 255; /* #FFFFFF */
-  --c-inset: 238 242 240; /* #EEF2F0 */
+  --c-inset: 238 243 241; /* #EEF3F1 */
   --c-ink: 28 43 39; /* #1C2B27 */
   --c-ink-soft: 62 79 73; /* #3E4F49 */
   --c-muted: 81 98 92; /* #51625C */
   --c-line: 213 223 219; /* #D5DFDB */
   --c-line-strong: 116 135 127; /* #74877F */
-  --c-brand: 15 95 89; /* #0F5F59 */
-  --c-brand-strong: 10 64 60; /* #0A403C */
-  --c-brand-subtle: 227 240 236; /* #E3F0EC */
+  --c-brand: 29 107 96; /* #1D6B60 */
+  --c-brand-strong: 21 84 75; /* #15544B */
+  --c-brand-subtle: 227 245 241; /* #E3F5F1 */
   --c-on-brand: 255 255 255; /* #FFFFFF */
-  --c-deep: 28 43 39; /* #1C2B27 */
-  --c-deep-2: 36 54 47; /* #24362F */
+  --c-deep: 18 33 29; /* #12211D */
+  --c-deep-2: 28 43 39; /* #1C2B27 */
   --c-on-deep: 255 255 255; /* #FFFFFF */
   --c-on-deep-soft: 197 214 208; /* #C5D6D0 */
   --c-on-deep-muted: 169 201 192; /* #A9C9C0 */
@@ -40,13 +41,23 @@
   --c-bad: 155 44 44; /* #9B2C2C */
   --c-bad-subtle: 249 227 225; /* #F9E3E1 */
   --c-bad-ink: 138 28 28; /* #8A1C1C */
+  --c-info: 37 99 168; /* #2563A8 */
+  --c-info-subtle: 224 237 250; /* #E0EDFA */
+  --c-info-ink: 23 62 112; /* #173E70 */
   --c-neutral-subtle: 230 234 232; /* #E6EAE8 */
   --c-neutral-ink: 62 79 73; /* #3E4F49 */
+
+  /* Shape and elevation. Cards are soft rounded rectangles, controls (buttons
+     and fields) are a notch tighter, and only badges and avatars are fully
+     round. One soft shadow is used for cards. */
+  --r-card: 0.75rem; /* 12px */
+  --r-control: 0.5rem; /* 8px */
+  --shadow-card: 0 1px 2px rgb(var(--c-ink) / 0.06), 0 8px 24px -14px rgb(var(--c-ink) / 0.2);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --c-canvas: 13 22 20; /* #0D1614 */
+  --c-canvas: 10 19 16; /* #0A1310 */
   --c-surface: 19 31 28; /* #131F1C */
   --c-inset: 26 41 37; /* #1A2925 */
   --c-ink: 232 240 237; /* #E8F0ED */
@@ -55,7 +66,7 @@
   --c-line: 38 55 47; /* #26372F */
   --c-line-strong: 111 137 129; /* #6F8981 */
   --c-brand: 95 203 190; /* #5FCBBE */
-  --c-brand-strong: 138 221 210; /* #8ADDD2 */
+  --c-brand-strong: 134 219 207; /* #86DBCF */
   --c-brand-subtle: 18 48 44; /* #12302C */
   --c-on-brand: 6 32 29; /* #06201D */
   --c-deep: 8 16 14; /* #08100E */
@@ -72,6 +83,11 @@
   --c-bad: 240 113 103; /* #F07167 */
   --c-bad-subtle: 58 27 27; /* #3A1B1B */
   --c-bad-ink: 244 169 163; /* #F4A9A3 */
+  --c-info: 110 170 235; /* #6EAAEB */
+  --c-info-subtle: 19 40 66; /* #132842 */
+  --c-info-ink: 170 205 245; /* #AACDF5 */
   --c-neutral-subtle: 31 45 41; /* #1F2D29 */
   --c-neutral-ink: 183 199 193; /* #B7C7C1 */
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -14px rgb(0 0 0 / 0.6);
 }

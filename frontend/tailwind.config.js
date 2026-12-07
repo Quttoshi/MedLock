@@ -43,18 +43,25 @@ export default {
         ok: { DEFAULT: token("ok"), subtle: token("ok-subtle"), ink: token("ok-ink") },
         warn: { DEFAULT: token("warn"), subtle: token("warn-subtle"), ink: token("warn-ink") },
         bad: { DEFAULT: token("bad"), subtle: token("bad-subtle"), ink: token("bad-ink") },
+        info: { DEFAULT: token("info"), subtle: token("info-subtle"), ink: token("info-ink") },
         plain: { subtle: token("neutral-subtle"), ink: token("neutral-ink") },
       },
       fontFamily: {
-        sans: ["\"Source Sans 3\"", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        display: ['"Source Serif 4"', "ui-serif", "Georgia", "serif"],
+        sans: ["\"Nunito Sans\"", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["\"Plus Jakarta Sans\"", "\"Nunito Sans\"", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
+      // text-xs is 13px (Tailwind's default is 12px). It is for captions and
+      // labels only. Secondary text uses text-sm (14px) or larger.
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.125rem" }],
+      },
       borderRadius: {
-        card: "1.5rem",
+        card: "var(--r-card)",
+        control: "var(--r-control)",
       },
       boxShadow: {
-        card: "0 24px 48px -28px rgb(var(--c-ink) / 0.35)",
+        card: "var(--shadow-card)",
       },
     },
   },

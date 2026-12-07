@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { getPatientReports } from "../../api/doctor";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, MessageCircleQuestion, Siren, Phone } from "lucide-react";
+import { MessageCircleQuestion, Siren, Phone } from "lucide-react";
 import { getActiveEmergencies } from "../../api/emergency";
 import { useUnreadThreads } from "../../context/useUnreadThreads";
 import { parseServerDate } from "../../utils/dates";
 import DoctorOverview from "../../components/results/DoctorOverview";
 import CumulativeTable from "../../components/results/CumulativeTable";
 import DoctorTrends from "../../components/results/DoctorTrends";
+import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { formatDay } from "../../utils/results";
 
 const TABS = [
@@ -47,10 +48,7 @@ function PatientReports() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link to="/doctor/patients" className="link inline-flex items-center gap-2 text-sm no-underline hover:underline">
-        <ArrowLeft aria-hidden="true" size={16} />
-        Back to patients
-      </Link>
+      <Breadcrumbs items={[{ label: "Patients", to: "/doctor/patients" }, { label: "Patient record" }]} />
       <h1 className="display mt-4 text-[28px] leading-[1.15] text-ink sm:text-[32px]">
         Patient <em>record</em>
       </h1>

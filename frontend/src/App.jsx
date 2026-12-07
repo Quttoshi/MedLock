@@ -46,36 +46,12 @@ import MCMyReports from "./pages/mc/MyReports";
 import MCMyDoctors from "./pages/mc/MyDoctors";
 import MCNotifications from "./pages/mc/Notifications";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { useAuth } from "./context/AuthContext";
 
 // Dev only: component gallery. import.meta.env.DEV is false in a production
 // build, so this page and its code are left out of what ships.
 const ComponentGallery = import.meta.env.DEV
   ? lazy(() => import("./dev/ComponentGallery"))
   : null;
-
-function ComingSoon({ role }) {
-  const { logout } = useAuth();
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 gap-4">
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10 text-center max-w-md">
-        <div className="w-14 h-14 bg-green-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <svg className="w-7 h-7 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5" />
-          </svg>
-        </div>
-        <h1 className="text-xl font-bold text-gray-800 capitalize">{role} Dashboard</h1>
-        <p className="text-gray-400 text-sm mt-2">This dashboard is under development and will be available soon.</p>
-        <button
-          onClick={logout}
-          className="mt-6 text-sm text-red-500 hover:underline"
-        >
-          Logout
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function App() {
   return (
