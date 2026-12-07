@@ -5,8 +5,9 @@ import "./auth.css";
 
 // Split screen used by sign in, register, role select and email confirmation.
 // The dark photo panel carries the brand message. On phones it shrinks to a
-// header. The look lives in auth.css, scoped to the .auth class.
-export default function AuthShell({ children }) {
+// header. The panel stays dark in both themes; its colours come from the shared
+// tokens (see auth.css). `wide` gives the form side more room (role cards).
+export default function AuthShell({ children, wide = false }) {
   return (
     <div className="auth auth-page">
       <aside className="auth-aside">
@@ -22,8 +23,8 @@ export default function AuthShell({ children }) {
 
         <div className="auth-head">
           <Link to="/" className="auth-logo display" aria-label="MedLock home">
-            <Lock aria-hidden="true" size={28} strokeWidth={2.2} color="#5fcbbe" />
-            <span style={{ color: "#ffffff", fontWeight: 800 }}>
+            <Lock aria-hidden="true" size={28} strokeWidth={2.2} className="auth-accent" />
+            <span>
               med<span>lock</span>
             </span>
           </Link>
@@ -51,8 +52,8 @@ export default function AuthShell({ children }) {
         </ul>
       </aside>
 
-      <main className="auth-main">
-        <div>{children}</div>
+      <main id="main" className="auth-main">
+        <div className={wide ? "auth-wide" : ""}>{children}</div>
       </main>
     </div>
   );

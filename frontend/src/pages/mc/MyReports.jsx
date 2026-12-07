@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { Link } from "react-router-dom";
 import { FileText, Upload } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -30,18 +31,16 @@ function MCMyReports() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-        <div>
-          <h1 className="display text-3xl text-ink">
-            Uploaded <em>reports</em>
-          </h1>
-          <p className="mt-1 text-sm text-muted">All diagnostic reports uploaded by your medical center.</p>
-        </div>
-        <Link to="/mc/upload" className="btn btn-primary btn-sm">
-          <Upload aria-hidden="true" size={15} />
-          Upload a report
-        </Link>
-      </div>
+      <PageHeader
+        title="Uploaded reports"
+        subtitle="All diagnostic reports uploaded by your medical center."
+        actions={
+          <Link to="/mc/upload" className="btn btn-primary btn-sm">
+            <Upload aria-hidden="true" size={15} />
+            Upload a report
+          </Link>
+        }
+      />
 
       <div role="group" aria-label="Filter reports" className="mt-5 inline-flex gap-1 rounded-md border border-line bg-surface p-1">
         {FILTERS.map((f) => (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { ExternalLink, FileText } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -258,13 +259,7 @@ function Doctors() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-        Verify <em>doctors</em>
-      </h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-        Affiliated doctors are verified by a hospital or clinic they work at. Independent doctors request
-        verification, which you check against the PMDC register.
-      </p>
+      <PageHeader title="Verify doctors" subtitle="Affiliated doctors are verified by a hospital or clinic they work at. Independent doctors request verification, which you check against the PMDC register." />
 
       {/* Pending verification requests */}
       {requests.length > 0 && (

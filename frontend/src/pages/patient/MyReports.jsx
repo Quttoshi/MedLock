@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { Link } from "react-router-dom";
 import { FileText, Plus, Search, Clock, ChevronRight, MessageCircleQuestion } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -87,20 +88,16 @@ function MyReports() {
     <div className="mx-auto max-w-4xl">
 
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-            Your <em>records</em>
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            {approvedReports.length} report{approvedReports.length !== 1 ? "s" : ""} in your record
-          </p>
-        </div>
-        <Link to="/patient/upload" className="btn btn-primary">
-          <Plus aria-hidden="true" size={18} />
-          Upload a record
-        </Link>
-      </div>
+      <PageHeader
+        title="Your records"
+        subtitle={`${approvedReports.length} report${approvedReports.length !== 1 ? "s" : ""} in your record`}
+        actions={
+          <Link to="/patient/upload" className="btn btn-primary">
+            <Plus aria-hidden="true" size={18} />
+            Upload a record
+          </Link>
+        }
+      />
 
       {/* Pending approval */}
       {!loading && pendingReports.length > 0 && (

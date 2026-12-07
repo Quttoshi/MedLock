@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
-import DashTopNav from "../components/shell/DashTopNav";
+import StaffShell from "../components/shell/StaffShell";
 import { MC_LINKS } from "../components/shell/mcLinks";
 import { NotificationProvider } from "../context/NotificationContext";
 import { useAuth } from "../context/AuthContext";
@@ -8,9 +8,9 @@ import { getMCProfile } from "../api/medicalCenter";
 import PendingApproval from "../pages/mc/PendingApproval";
 import "../styles/dash.css";
 
-const BADGES = { hospital: "for hospitals", clinic: "for clinics", lab: "for diagnostic labs" };
+const LABELS = { hospital: "Hospital", clinic: "Clinic", lab: "Diagnostic lab" };
 
-// Medical center shell (top bar with icons, .dash look). Routes and the auth guard in App.jsx are unchanged.
+// Medical center shell (left sidebar and top bar). Routes and the auth guard in App.jsx are unchanged.
 // The center's profile is shared with pages through the outlet context; labs take no
 // doctors, so they get no Doctors tab. Until an admin approves the center (after checking
 // its licence), it sees its approval status instead of the center pages.
@@ -36,27 +36,19 @@ function MCLayout() {
 
   return (
     <NotificationProvider>
-      <div className="dash min-h-screen bg-canvas font-sans text-ink">
-        <a
-          href="#main"
-          className="sr-only rounded-md bg-deep px-4 py-2 text-sm font-semibold text-deep-on focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
-        >
-          Skip to content
-        </a>
-        <DashTopNav
-          links={links}
-          homePath="/mc/dashboard"
-          notificationsPath="/mc/notifications"
-          badge={BADGES[profile?.center_type] ?? "for medical centers"}
-        />
-        <main id="main" className="app-main mx-auto w-full max-w-[1280px]">
-          {pending ? (
-            <PendingApproval token={token} profile={profile} onUpdated={loadProfile} />
-          ) : (
-            <Outlet context={{ profile, isLab }} />
-          )}
-        </main>
-      </div>
+      <StaffShell
+        links={links}
+        homePath="/mc/dashboard"
+        notificationsPath="/mc/notifications"
+        portalLabel={LABELS[profile?.center_type] ?? "Medical center"}
+        roleLabel="Medical center"
+      >
+        {pending ? (
+          <PendingApproval token={token} profile={profile} onUpdated={loadProfile} />
+        ) : (
+          <Outlet context={{ profile, isLab }} />
+        )}
+      </StaffShell>
     </NotificationProvider>
   );
 }

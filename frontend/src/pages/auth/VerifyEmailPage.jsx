@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../../api/axios";
 import AuthShell from "../../components/shell/AuthShell";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import AuthAlert from "../../components/shell/AuthAlert";
 
 // Landing page for the link in the confirmation email: /verify-email?token=...
 function VerifyEmailPage() {
@@ -30,23 +30,13 @@ function VerifyEmailPage() {
 
   return (
     <AuthShell>
-      <h1 className="display text-[40px] leading-tight text-ink">Email confirmation</h1>
+      <h1 className="h1">Email confirmation</h1>
 
-      {state === "checking" && <p className="mt-4 text-sm text-muted">Confirming your email address...</p>}
+      {state === "checking" && <p role="status" className="mt-4 text-base text-muted">Confirming your email address...</p>}
 
-      {state === "success" && (
-        <div role="status" className="mt-6 flex items-start gap-2.5 rounded-xl bg-ok-subtle p-3.5 text-sm font-semibold text-ok-ink">
-          <CheckCircle2 aria-hidden="true" size={18} className="mt-0.5 flex-shrink-0" />
-          {message}
-        </div>
-      )}
+      {state === "success" && <AuthAlert tone="ok">{message}</AuthAlert>}
 
-      {state === "error" && (
-        <div role="alert" className="mt-6 flex items-start gap-2.5 rounded-xl bg-bad-subtle p-3.5 text-sm font-semibold text-bad-ink">
-          <AlertCircle aria-hidden="true" size={18} className="mt-0.5 flex-shrink-0" />
-          {message}
-        </div>
-      )}
+      {state === "error" && <AuthAlert tone="bad">{message}</AuthAlert>}
 
       {state !== "checking" && (
         <Link to="/login" className="btn btn-primary mt-6">

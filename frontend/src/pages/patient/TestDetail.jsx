@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getMyTest } from "../../api/results";
+import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import RangeBar from "../../components/results/RangeBar";
 import TrendChart from "../../components/results/TrendChart";
 import ResultStatus, { UncheckedPill } from "../../components/results/ResultStatus";
@@ -28,10 +29,7 @@ function TestDetail() {
   }, [token, code, version]);
 
   const back = (
-    <Link to="/patient/health" className="link inline-flex items-center gap-2 text-sm no-underline hover:underline">
-      <ArrowLeft aria-hidden="true" size={16} />
-      Back to health trends
-    </Link>
+    <Breadcrumbs items={[{ label: "Health trends", to: "/patient/health" }, { label: test?.name ?? "Test" }]} />
   );
 
   if (failed) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { ExternalLink, AlertTriangle } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getAdminMedicalCenters, approveMC, rejectMC } from "../../api/admin";
@@ -114,13 +115,7 @@ function MedicalCenters() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-        Medical <em>centers</em>
-      </h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-        Approve a hospital, clinic or lab only after checking its licence on its provincial regulator's register and
-        confirming the registrant represents it.
-      </p>
+      <PageHeader title="Medical centers" subtitle="Approve a hospital, clinic or lab only after checking its licence on its provincial regulator's register and confirming the registrant represents it." />
 
       <div className="mt-8">
         <FilterChips label="Filter by status" options={MC_FILTERS} value={filter} onChange={setFilter} />

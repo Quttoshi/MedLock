@@ -4,6 +4,7 @@ const TONES = {
   ok: { className: "pill-ok", DefaultIcon: ShieldCheck },
   warn: { className: "pill-warn", DefaultIcon: Clock },
   bad: { className: "pill-bad", DefaultIcon: ShieldAlert },
+  info: { className: "pill-info", DefaultIcon: Info },
   plain: { className: "pill-plain", DefaultIcon: Info },
   brand: { className: "pill-brand", DefaultIcon: Lock },
 };

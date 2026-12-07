@@ -1,7 +1,18 @@
 import { useState } from "react";
-import { Sun, Moon, Search, Upload, ArrowRight, Lock, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Sun, Moon, Search, Upload, ArrowRight, Lock, ShieldCheck, FileText, Clock, Users, Activity } from "lucide-react";
 import StatusPill from "../components/ui/StatusPill";
 import FilterChips from "../components/ui/FilterChips";
+import PageHeader from "../components/ui/PageHeader";
+import StatTile from "../components/ui/StatTile";
+import AttentionCard from "../components/ui/AttentionCard";
+import EmptyState from "../components/ui/EmptyState";
+import Card, { Section as CardSection } from "../components/ui/Card";
+import Avatar from "../components/ui/Avatar";
+import DataTable from "../components/ui/DataTable";
+import { Skeleton, SkeletonText, SkeletonRows } from "../components/ui/Skeleton";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import { useToast } from "../components/ui/useToast";
 
 /*
  * Dev only page at /dev/components. It exists so the design pieces can be
@@ -39,6 +50,9 @@ const STATUS_SWATCHES = [
   ["bad", "bg-bad"],
   ["bad-subtle", "bg-bad-subtle"],
   ["bad-ink", "bg-bad-ink"],
+  ["info", "bg-info"],
+  ["info-subtle", "bg-info-subtle"],
+  ["info-ink", "bg-info-ink"],
   ["plain-subtle", "bg-plain-subtle"],
   ["plain-ink", "bg-plain-ink"],
 ];
@@ -48,6 +62,23 @@ const DEEP_SWATCHES = [
   ["deep-on", "bg-deep-on"],
   ["deep-on-soft", "bg-deep-on-soft"],
   ["deep-on-muted", "bg-deep-on-muted"],
+];
+
+const SAMPLE_ROWS = [
+  { id: 1, file: "CBC Blood Panel.pdf", patient: "Ayesha Rahman", uploaded: "14 Sep", approved: true },
+  { id: 2, file: "Chest X-ray.dcm", patient: "Bilal Ahmed", uploaded: "12 Sep", approved: false },
+  { id: 3, file: "Lipid profile.pdf", patient: "Sana Malik", uploaded: "09 Sep", approved: true },
+];
+
+const SAMPLE_COLUMNS = [
+  { key: "file", header: "File", primary: true, render: (r) => <span className="font-semibold text-ink">{r.file}</span> },
+  { key: "patient", header: "Patient", hideBelow: "md" },
+  { key: "uploaded", header: "Uploaded", className: "whitespace-nowrap" },
+  {
+    key: "status",
+    header: "Status",
+    render: (r) => <StatusPill tone={r.approved ? "ok" : "warn"}>{r.approved ? "Approved" : "Pending approval"}</StatusPill>,
+  },
 ];
 
 function Section({ id, title, note, children }) {
@@ -81,6 +112,8 @@ export default function ComponentGallery() {
   const [theme, setTheme] = useState("light");
   const [name, setName] = useState("");
   const [chip, setChip] = useState("all");
+  const [confirming, setConfirming] = useState(false);
+  const { toast } = useToast();
 
   return (
     <div data-theme={theme} className="min-h-screen bg-canvas font-sans text-ink">
@@ -127,7 +160,7 @@ export default function ComponentGallery() {
           </div>
         </Section>
 
-        <Section id="type" title="Type" note="Source Sans 3 for the interface, Source Serif 4 for large headings, JetBrains Mono for hashes.">
+        <Section id="type" title="Type" note="Nunito Sans for the interface (16px body, 14px for secondary text), Plus Jakarta Sans for headings and numbers, JetBrains Mono for hashes.">
           <div className="card card-pad grid gap-5">
             <div>
               <div className="eyebrow">Heading, display</div>
@@ -136,7 +169,13 @@ export default function ComponentGallery() {
               </p>
             </div>
             <div>
-              <div className="eyebrow">Body, Source Sans 3</div>
+              <div className="eyebrow">Heading scale</div>
+              <p className="h1 mt-2">Page title (.h1)</p>
+              <p className="h2 mt-2">Section title (.h2)</p>
+              <p className="h3 mt-2">Card title (.h3)</p>
+            </div>
+            <div>
+              <div className="eyebrow">Body, Nunito Sans</div>
               <p className="mt-2 max-w-2xl text-lg leading-relaxed text-ink-soft">
                 Keep every report, scan and prescription in one place. Choose which doctor can see your
                 records, and for how long.
@@ -149,7 +188,7 @@ export default function ComponentGallery() {
           </div>
         </Section>
 
-        <Section id="buttons" title="Buttons" note="Minimum height is 44px. Disabled buttons also set the disabled attribute.">
+        <Section id="buttons" title="Buttons" note="Heights are 36px (small), 40px and 48px (large). Disabled buttons also set the disabled attribute.">
           <div className="card card-pad grid gap-6">
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" className="btn btn-primary">Primary</button>
@@ -229,6 +268,7 @@ export default function ComponentGallery() {
             <StatusPill tone="ok">Verified</StatusPill>
             <StatusPill tone="warn">Waiting for patient</StatusPill>
             <StatusPill tone="bad">Does not match</StatusPill>
+            <StatusPill tone="info">New since last visit</StatusPill>
             <StatusPill tone="plain">Cannot verify yet</StatusPill>
             <StatusPill tone="brand">Encrypted</StatusPill>
           </div>
@@ -292,6 +332,129 @@ export default function ComponentGallery() {
               </div>
             </div>
           </div>
+        </Section>
+
+        <Section id="header" title="Page header" note="Title, optional subtitle, breadcrumbs for nested pages and actions on the right.">
+          <div className="card card-pad">
+            <PageHeader
+              title="Ali Khan"
+              subtitle="Reports shared with you. Access ends in 12 days."
+              breadcrumbs={[{ label: "Patients", to: "/doctor/patients" }, { label: "Ali Khan" }]}
+              actions={<button type="button" className="btn btn-primary"><Upload size={18} aria-hidden="true" /> Add note</button>}
+            />
+          </div>
+        </Section>
+
+        <Section id="stats" title="Stat tiles" note="One headline number each. The loading tile shows a placeholder, never a made up number.">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatTile icon={FileText} label="Records" value={24} />
+            <StatTile icon={Clock} tone="warn" label="Awaiting review" value={2} to="/patient/reports" />
+            <StatTile icon={Users} tone="info" label="Doctors with access" value={3} hint="1 ends in 4 days" />
+            <StatTile icon={Activity} tone="ok" label="Latest lab" value="Normal" loading />
+          </div>
+        </Section>
+
+        <Section id="attention" title="Attention cards" note="Amber for things to do, blue for information, red only for emergencies. Each has an icon and a title too.">
+          <div className="grid gap-3">
+            <AttentionCard
+              title="Dr. Sara asked to see your records"
+              action={<Link to="/patient/access-requests" className="btn btn-primary btn-sm">Review request</Link>}
+            >
+              Reason: follow-up visit
+            </AttentionCard>
+            <AttentionCard tone="info" title="Your licence check is in progress">
+              An admin will review it within 2 working days.
+            </AttentionCard>
+            <AttentionCard
+              tone="bad"
+              role="alert"
+              title="Emergency access was used on your record"
+              action={<button type="button" className="btn btn-secondary btn-sm">See details</button>}
+            >
+              Dr. Imran opened it at Shifa International on 14 Sep.
+            </AttentionCard>
+          </div>
+        </Section>
+
+        <Section id="card-section" title="Card and section" note="A Card with a header row and a list that reaches its edges, inside a Section.">
+          <CardSection id="g-sec" title="Recent records" action={<a href="#colors" className="link text-sm">See all</a>}>
+            <Card padded={false}>
+              <ul className="divide-y divide-line">
+                {SAMPLE_ROWS.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+                    <Avatar name={r.patient} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-base font-semibold text-ink">{r.file}</span>
+                      <span className="block truncate text-sm text-muted">{r.patient} · {r.uploaded}</span>
+                    </span>
+                    <StatusPill tone={r.approved ? "ok" : "warn"}>{r.approved ? "Approved" : "Pending"}</StatusPill>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </CardSection>
+        </Section>
+
+        <Section id="table" title="Data table" note="A table on wide screens and a list of cards on phones. Narrow the window to see it switch.">
+          <DataTable caption="Sample uploaded reports" columns={SAMPLE_COLUMNS} rows={SAMPLE_ROWS} />
+        </Section>
+
+        <Section id="empty" title="Empty state" note="Say what will appear here and offer the next step.">
+          <EmptyState
+            icon={FileText}
+            title="No records yet"
+            action={<button type="button" className="btn btn-primary"><Upload size={18} aria-hidden="true" /> Upload a record</button>}
+          >
+            Reports you upload will appear here, newest first.
+          </EmptyState>
+        </Section>
+
+        <Section id="loading" title="Loading placeholders" note="They hold the layout steady while data loads, and pulse only when motion is allowed.">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card padded={false}>
+              <SkeletonRows rows={3} />
+            </Card>
+            <Card>
+              <Skeleton className="h-6 w-1/3" />
+              <SkeletonText lines={3} className="mt-4" />
+            </Card>
+          </div>
+        </Section>
+
+        <Section id="avatars" title="Avatars">
+          <div className="card card-pad flex flex-wrap items-center gap-4">
+            <Avatar name="Ayesha Rahman" size="sm" />
+            <Avatar name="Bilal Ahmed" />
+            <Avatar name="Sana Malik" size="lg" tone="info" />
+            <Avatar name="Dr. Imran Qureshi" size="lg" tone="plain" />
+          </div>
+        </Section>
+
+        <Section id="feedback" title="Messages and confirmation" note="Toasts confirm an action. The confirm dialog explains what will happen before something hard to undo.">
+          <div className="card card-pad flex flex-wrap items-center gap-3">
+            <button type="button" className="btn btn-secondary" onClick={() => toast("Access approved for 30 days")}>
+              Show a message
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => toast("Could not save. Try again.", { tone: "bad" })}>
+              Show an error
+            </button>
+            <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+              Revoke access
+            </button>
+          </div>
+          <ConfirmDialog
+            open={confirming}
+            title="Revoke Dr. Sara's access?"
+            confirmLabel="Revoke access"
+            tone="danger"
+            onConfirm={() => {
+              setConfirming(false);
+              toast("Access revoked");
+            }}
+            onCancel={() => setConfirming(false)}
+          >
+            Dr. Sara will lose access to your records straight away. You can approve a new request later.
+          </ConfirmDialog>
         </Section>
       </main>
     </div>

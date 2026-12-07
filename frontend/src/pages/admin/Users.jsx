@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { getAdminUsers } from "../../api/admin";
 import FilterChips from "../../components/ui/FilterChips";
@@ -35,10 +36,7 @@ function Users() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="display text-[28px] leading-[1.15] text-ink sm:text-[32px]">
-        All <em>users</em>
-      </h1>
-      <p className="mt-3 text-sm text-muted">Every registered account on the platform.</p>
+      <PageHeader title="All users" subtitle="Every registered account on the platform." />
 
       <div className="mt-5">
         <FilterChips label="Filter by role" options={ROLE_FILTERS} value={filter} onChange={setFilter} />
