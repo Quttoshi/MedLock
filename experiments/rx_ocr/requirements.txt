@@ -1,0 +1,20 @@
+# Training environment for the prescription OCR models.
+#
+# Install torch first, matching the machine's GPU (CUDA 12.8 build shown; needs NVIDIA driver 570+):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# Then:
+#   pip install -r requirements.txt
+#
+# prepare_bhcp.py only needs pillow and numpy.
+
+pillow>=10.0
+numpy>=1.26
+ultralytics>=8.3
+# 5.x mis-reads TrOCR-small's SentencePiece tokenizer as tiktoken; 4.x is well tested with TrOCR.
+transformers>=4.46,<5
+accelerate>=0.33
+sentencepiece
+protobuf
+rapidfuzz>=3.9
+scikit-learn>=1.4
+pandas>=2.1

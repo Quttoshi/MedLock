@@ -1,0 +1,13 @@
+# BHCP-DOC is licensed for academic use only, with no redistribution.
+# Nothing derived from it (images, crops, labels, weights) may be committed.
+data/
+runs/
+models/
+results/examples/
+.venv/
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.zip
+__pycache__/
