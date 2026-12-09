@@ -297,6 +297,7 @@ def process_reading(reading_id, db: Session) -> None:
     reading.error_message = None
     reading.processed_at = datetime.utcnow()
     db.commit()
+    _settle_record_check(reading, db)
 
 
 def _fail(reading: PrescriptionReading, message: str | None, db: Session) -> None:
@@ -304,6 +305,17 @@ def _fail(reading: PrescriptionReading, message: str | None, db: Session) -> Non
     reading.error_message = message
     reading.processed_at = datetime.utcnow()
     db.commit()
+    _settle_record_check(reading, db)
+
+
+def _settle_record_check(reading: PrescriptionReading, db: Session) -> None:
+    """A prescription goes on the blockchain once medicines were found in it; otherwise it is
+    held for the patient to confirm. Never fails the reading."""
+    try:
+        from app.services import record_check
+        record_check.settle_prescription(reading.medical_report, reading, db)
+    except Exception:
+        logger.exception("Record check failed for prescription %s", reading.report_id)
 
 
 def process_pending_prescriptions(db: Session) -> int:

@@ -23,6 +23,7 @@ from app.models.blockchain_log import BlockchainLog
 from app.models.medical_report import MedicalReport
 from app.services.encryption_service import decrypt_file, sha256_hash
 from app.services.notification_service import notify_admins
+from app.services.record_status import is_held
 from app.services.storage_service import download_file
 
 logger = logging.getLogger(__name__)
@@ -349,11 +350,15 @@ def verify_report_integrity(report: MedicalReport, db: Session) -> dict:
 
     if not _is_configured() or not upload_log:
         result["status"] = "unverifiable" if all(c["passed"] for c in checks) else "tampered"
-        result["reason"] = (
-            "Blockchain verification is not configured on this server."
-            if not _is_configured()
-            else "This report has no confirmed blockchain record yet."
-        )
+        if not _is_configured():
+            result["reason"] = "Blockchain verification is not configured on this server."
+        elif is_held(report):
+            result["reason"] = (
+                "This upload is not on the blockchain because it has not been confirmed as a medical record. "
+                "Confirm it on this page to record it."
+            )
+        else:
+            result["reason"] = "This report has no confirmed blockchain record yet."
         return result
 
     tx_hash = normalize_tx_hash(upload_log.transaction_hash)

@@ -27,6 +27,9 @@ class MedicalReport(Base):
     collected_on = Column(Date, nullable=True)
     lab_name = Column(String, nullable=True)
     uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    # Whether the upload looked like a medical record before it was written to the blockchain
+    # (see services/record_status.py). NULL: never checked, counts as recorded.
+    record_check = Column(String, nullable=True)
 
     # Relationships
     patient = relationship("Patient", back_populates="medical_reports")

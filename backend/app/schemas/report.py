@@ -19,6 +19,8 @@ class ReportResponse(BaseModel):
     document_kind: Optional[str] = None
     collected_on: Optional[date] = None
     lab_name: Optional[str] = None
+    # "needs_confirmation" or "checking": not on the blockchain yet. See services/record_status.py.
+    record_check: Optional[str] = None
 
     class Config:
         from_attributes = True

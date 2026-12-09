@@ -7,6 +7,7 @@ import api from "../../api/axios";
 import { sourceLabel } from "../../adapters/patientStory";
 import { useUnreadThreads } from "../../context/useUnreadThreads";
 import { parseServerDate } from "../../utils/dates";
+import { isHeld } from "../../utils/recordCheck";
 
 function MyReports() {
   const { token } = useAuth();
@@ -213,6 +214,7 @@ function MyReports() {
                   </span>
                   <span className="mt-2 flex flex-wrap items-center gap-2">
                     <span className="pill pill-plain">{report.report_type}</span>
+                    {isHeld(report.record_check) && <span className="pill pill-warn">Not on the blockchain</span>}
                     {unreadThreads[report.id] > 0 && (
                       <span className="pill pill-brand">
                         <MessageCircleQuestion aria-hidden="true" size={14} />

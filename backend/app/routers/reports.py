@@ -25,7 +25,7 @@ from app.services.blockchain_service import (
     verify_report_integrity,
 )
 from app.services.notification_service import create_notification
-from app.services import imaging_service
+from app.services import imaging_service, record_check, record_status
 from app.models.blockchain_log import BlockchainLog
 
 logger = logging.getLogger(__name__)
@@ -278,10 +278,12 @@ def _remove_report(report: MedicalReport, current_user: User, db: Session, reque
     """Delete a report, its stored file(s) and (through the database cascade) its results, readings,
     threads and local blockchain rows. A "delete" event is written on chain first; it outlives the report."""
     report_id = report.id
-    try:
-        blockchain_log(report.id, report.file_hash_sha256, "delete", db)
-    except Exception:
-        logger.exception("Could not log delete event for report %s", report.id)
+    # A record that was never written to the blockchain has nothing to mark as deleted there.
+    if not record_status.is_held(report):
+        try:
+            blockchain_log(report.id, report.file_hash_sha256, "delete", db)
+        except Exception:
+            logger.exception("Could not log delete event for report %s", report.id)
     if imaging_service.is_imaging(report):
         imaging_service.delete_study_files(report)
     else:
@@ -320,6 +322,31 @@ def reject_report(
     )
     _remove_report(report, current_user, db, request, "report_rejected")
     return {"message": "Report rejected and removed"}
+
+
+@router.post("/{report_id}/confirm-record")
+def confirm_record(
+    report_id: str,
+    request: Request = None,
+    current_user: User = Depends(require_role(["patient"])),
+    db: Session = Depends(get_db),
+):
+    """The patient says a held upload is a medical record, so it is written to the blockchain."""
+    report = _get_own_report(report_id, current_user, db)
+    if report.record_check == record_status.CHECKING:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This prescription is still being read. Try again shortly.")
+    if report.record_check != record_status.NEEDS_CONFIRMATION:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This record does not need confirming")
+    record_check.confirm(report, db)
+    log_action(
+        db,
+        action="record_confirmed",
+        performed_by=current_user.id,
+        entity_type="medical_report",
+        entity_id=report.id,
+        request=request,
+    )
+    return {"record_check": report.record_check}
 
 
 @router.delete("/{report_id}")

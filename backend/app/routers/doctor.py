@@ -134,6 +134,7 @@ def get_patient_reports(
                 "document_kind": report.document_kind,
                 "collected_on": report.collected_on,
                 "lab_name": report.lab_name,
+                "record_check": report.record_check,
             })
 
     return accessible

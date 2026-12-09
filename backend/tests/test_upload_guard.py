@@ -15,7 +15,7 @@ from app.config import settings
 from app.models.medical_report import MedicalReport
 from app.models.patient import Patient
 from app.routers import imaging as imaging_router
-from app.services import report_service, upload_guard
+from app.services import record_check, report_service, upload_guard
 
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF"
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -212,7 +212,9 @@ class TestDailyLimit:
 def patient_upload(monkeypatch):
     calls = SimpleNamespace(stored=[], ocr=[], chain=[])
     monkeypatch.setattr(report_service, "upload_file", lambda data, path, content_type=None: calls.stored.append(path) or path)
-    monkeypatch.setattr(report_service, "blockchain_log", lambda *a, **k: calls.chain.append(a))
+    monkeypatch.setattr(record_check, "blockchain_log", lambda *a, **k: calls.chain.append(a))
+    # These tests are about the upload checks; the record check has its own tests.
+    monkeypatch.setattr(settings, "RECORD_CHECK_ENABLED", False)
     monkeypatch.setattr(report_service, "run_ocr", lambda report, data, db: calls.ocr.append(data))
     monkeypatch.setattr(report_service, "create_notification", lambda *a, **k: None)
     monkeypatch.setattr(report_service.prescriptions, "is_prescription", lambda t: False)

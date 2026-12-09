@@ -28,6 +28,7 @@ import {
 import { getActiveEmergencies } from "../../api/emergency";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { parseServerDate } from "../../utils/dates";
+import { doctorNote, isHeld } from "../../utils/recordCheck";
 
 function ReportViewer() {
   const { token } = useAuth();
@@ -237,6 +238,11 @@ function ReportViewer() {
               Uploaded {formatDate(report.uploaded_at || report.created_at)}
             </p>
             <p className="text-sm text-muted">{sourceLabel(report.upload_source)}</p>
+            {doctorNote(report.record_check) && (
+              <p className={`mt-1 text-sm ${isHeld(report.record_check) ? "font-semibold text-warn-ink" : "text-muted"}`}>
+                {doctorNote(report.record_check)}
+              </p>
+            )}
           </div>
           <button type="button" onClick={handleDownload} disabled={downloading} className="btn btn-secondary btn-sm">
             <Download aria-hidden="true" size={16} />
