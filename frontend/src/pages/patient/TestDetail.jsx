@@ -9,8 +9,9 @@ import TrendChart from "../../components/results/TrendChart";
 import ResultStatus, { RangeNote, UncheckedPill } from "../../components/results/ResultStatus";
 import ChangeChip from "../../components/results/ChangeChip";
 import ConfirmValue from "../../components/results/ConfirmValue";
+import FilterChips from "../../components/ui/FilterChips";
 import {
-  DISCLAIMER, bandFor, flagWord, formatDay, formatRange, formatValue, provenanceText, rangeSourceText, statusExplanation,
+  CHART_WINDOWS, DISCLAIMER, bandFor, dayTime, flagWord, formatDay, formatRange, formatValue, provenanceText, rangeSourceText, statusExplanation, windowDomain,
 } from "../../utils/results";
 
 // One test: its full history on a chart and in a table, with the report each value
@@ -22,6 +23,7 @@ function TestDetail() {
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [checking, setChecking] = useState(null);
+  const [period, setPeriod] = useState("all");
 
   useEffect(() => {
     if (!token) return;
@@ -46,6 +48,9 @@ function TestDetail() {
 
   const latest = test.latest;
   const history = [...test.points].reverse();
+  const months = CHART_WINDOWS.find((w) => w.value === period)?.months ?? null;
+  const domain = months ? windowDomain(months) : undefined;
+  const chartPoints = domain ? test.points.filter((p) => dayTime(p.date) >= domain[0]) : test.points;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -104,7 +109,21 @@ function TestDetail() {
             where results are more than a year apart.
           </p>
           <div className="mt-4">
-            <TrendChart test={test} height={280} />
+            <FilterChips label="Time period" value={period} onChange={setPeriod} options={CHART_WINDOWS} />
+          </div>
+          <div className="mt-4">
+            {chartPoints.length ? (
+              <TrendChart
+                test={test}
+                points={chartPoints}
+                height={280}
+                xDomain={domain}
+              />
+            ) : (
+              <p className="rounded-card bg-inset p-6 text-center text-sm text-muted">
+                No results in this period. Choose a longer one to see your earlier results.
+              </p>
+            )}
           </div>
         </section>
       )}

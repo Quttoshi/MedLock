@@ -220,3 +220,23 @@ export function statusExplanation(label) {
   const limit = match[1] === "high" ? "upper" : "lower";
   return `"${label}" is MedLock's own wording for a value within 10% of the ${limit} limit of its range. It is not a medical category.`;
 }
+
+// Time windows for the detail chart. `months` of null means everything.
+export const CHART_WINDOWS = [
+  { label: "6M", value: "6", months: 6 },
+  { label: "1Y", value: "12", months: 12 },
+  { label: "2Y", value: "24", months: 24 },
+  { label: "All", value: "all", months: null },
+];
+
+// The last `months` months up to today (plus a few days of room on the right), as [start, end] timestamps.
+export function windowDomain(months, now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth() - months, now.getDate()).getTime();
+  return [start, now.getTime() + 10 * DAY];
+}
+
+// The most recent collection date among the tests' latest results.
+export function latestDate(tests = []) {
+  const dates = tests.map((t) => t.latest?.date).filter(Boolean).sort();
+  return dates[dates.length - 1] ?? null;
+}

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { FlaskConical, Info, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, FlaskConical, Info, Upload } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getMyTrends } from "../../api/results";
 import FilterChips from "../../components/ui/FilterChips";
+import StatTile from "../../components/ui/StatTile";
 import TestCard from "../../components/results/TestCard";
-import { DISCLAIMER, countResults, countText, statusExplanation } from "../../utils/results";
+import { DISCLAIMER, countResults, countText, formatDay, latestDate, statusExplanation } from "../../utils/results";
 
 // Health trends: every test read from the patient's lab reports, grouped by body
 // system, with where each value sits and how it has moved.
@@ -66,10 +67,28 @@ function HealthTrends() {
             </div>
           )}
 
-          <p className="mt-6 text-sm text-ink-soft">
-            <strong className="text-ink">{overall.total} {overall.total === 1 ? "test" : "tests"}:</strong>{" "}
-            {countText(overall)}
-          </p>
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile
+              icon={FlaskConical}
+              label="Tests tracked"
+              value={overall.total}
+              hint={latestDate(everyTest) ? `Latest result ${formatDay(latestDate(everyTest))}` : undefined}
+            />
+            <StatTile icon={CheckCircle2} tone="ok" label="In range" value={overall.inRange} />
+            <StatTile
+              icon={AlertTriangle}
+              tone={overall.outside ? "warn" : "plain"}
+              label="Outside range"
+              value={overall.outside}
+            />
+            <StatTile
+              icon={CircleDashed}
+              tone="plain"
+              label="Not yet checked"
+              value={overall.unchecked}
+              hint={overall.unchecked ? "Read from a photo or scan" : undefined}
+            />
+          </div>
           {overall.unchecked > 0 && (
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
               "Not yet checked" results were read from a photo or scan and may be misread, so they are not counted as
