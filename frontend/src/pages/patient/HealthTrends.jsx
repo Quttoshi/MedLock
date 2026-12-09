@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, CircleDashed, FlaskConical, Info, Upload } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getMyTrends } from "../../api/results";
-import FilterChips from "../../components/ui/FilterChips";
+import PanelBars from "../../components/results/PanelBars";
+import RangePlot from "../../components/results/RangePlot";
+import CompareTests from "../../components/results/CompareTests";
 import StatTile from "../../components/ui/StatTile";
 import TestCard from "../../components/results/TestCard";
 import { DISCLAIMER, countResults, countText, formatDay, latestDate, statusExplanation } from "../../utils/results";
@@ -96,17 +98,24 @@ function HealthTrends() {
             </p>
           )}
 
-          <div className="mt-4">
-            <FilterChips
-              label="Body system"
-              value={panel}
-              onChange={choosePanel}
-              options={[
-                { label: "Everything", value: "all" },
-                ...panels.map((p) => ({ label: p.name, value: p.code })),
-              ]}
-            />
+          <div className="mt-4 grid gap-4 lg:grid-cols-5">
+            <section aria-labelledby="systems-heading" className="card p-5 lg:col-span-2">
+              <h2 id="systems-heading" className="display text-xl text-ink">By body system</h2>
+              <p className="mt-1 text-sm text-muted">Choose one to show only its tests below.</p>
+              <div className="mt-3">
+                <PanelBars panels={panels} value={panel} onChange={choosePanel} />
+              </div>
+            </section>
+            <section aria-labelledby="glance-plot-heading" className="card p-5 lg:col-span-3">
+              <h2 id="glance-plot-heading" className="display text-xl text-ink">All your tests at a glance</h2>
+              <p className="mt-1 text-sm text-muted">The latest result of each test, against its own normal range.</p>
+              <div className="mt-3">
+                <RangePlot tests={everyTest} />
+              </div>
+            </section>
           </div>
+
+          <CompareTests tests={everyTest} />
 
           {shown.map((p) => (
             <section key={p.code} aria-labelledby={`panel-${p.code}`} className="mt-8">

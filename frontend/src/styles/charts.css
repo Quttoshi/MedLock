@@ -221,3 +221,105 @@
 .range-bar .viz-action {
   border-left: 1px dashed rgb(var(--c-line-strong));
 }
+
+/* ------------------------------------------------------------------ */
+/* Overview: all-tests dot plot and body-system bars                   */
+/* ------------------------------------------------------------------ */
+
+/* Name column then plot. The header row and every test row share these widths. */
+.range-plot .rp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .range-plot .rp-row {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  }
+}
+
+.range-plot .rp-track {
+  position: relative;
+  height: 22px;
+}
+
+/* A hairline for the scale, with the normal range washed in over the middle third. */
+.range-plot .rp-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(var(--c-line));
+}
+
+.range-plot .rp-band {
+  position: absolute;
+  left: 33.333%;
+  width: 33.334%;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 3px;
+  background: var(--viz-band-ok);
+  box-shadow: inset 0 0 0 1px rgb(0 130 111 / 0.25);
+}
+
+[data-theme="dark"] .range-plot .rp-band {
+  box-shadow: inset 0 0 0 1px rgb(47 161 144 / 0.35);
+}
+
+.range-plot .rp-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px rgb(var(--c-surface));
+}
+
+.range-plot .rp-dot-series { background: var(--viz-series); }
+.range-plot .rp-dot-warn { background: var(--viz-warn); }
+.range-plot .rp-dot-bad { background: var(--viz-bad); }
+
+/* Values nobody has checked yet are hollow, as on the trend chart. */
+.range-plot .rp-dot-open { background: rgb(var(--c-surface)); }
+.range-plot .rp-dot-open.rp-dot-series { box-shadow: inset 0 0 0 2px var(--viz-series), 0 0 0 2px rgb(var(--c-surface)); }
+.range-plot .rp-dot-open.rp-dot-warn { box-shadow: inset 0 0 0 2px var(--viz-warn), 0 0 0 2px rgb(var(--c-surface)); }
+.range-plot .rp-dot-open.rp-dot-bad { box-shadow: inset 0 0 0 2px var(--viz-bad), 0 0 0 2px rgb(var(--c-surface)); }
+
+/* Stacked bars: in range, outside, critical, not yet checked. A 2px gap separates segments. */
+.panel-bars .pb-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  width: 100%;
+}
+
+.panel-bars .pb-seg {
+  min-width: 6px;
+  border-radius: 3px;
+}
+
+.panel-bars .pb-seg-ok { background: var(--viz-series); }
+.panel-bars .pb-seg-warn { background: var(--viz-warn); }
+.panel-bars .pb-seg-bad { background: var(--viz-bad); }
+.panel-bars .pb-seg-open {
+  background: rgb(var(--c-surface));
+  box-shadow: inset 0 0 0 2px rgb(var(--c-line-strong));
+}
+
+.panel-bars .pb-empty {
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(var(--c-inset));
+}
+
+.panel-bars .pb-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  border-radius: 3px;
+}

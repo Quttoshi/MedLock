@@ -176,14 +176,17 @@ export function rangeSteps(points, domain) {
  * that nobody has checked is not counted as in or out of range: it may be misread.
  */
 export function countResults(tests = []) {
-  const count = { inRange: 0, outside: 0, unchecked: 0, total: 0 };
+  const count = { inRange: 0, outside: 0, critical: 0, unchecked: 0, total: 0 };
   for (const t of tests) {
     const latest = t.latest;
     if (!latest) continue;
     count.total += 1;
     if (!latest.trusted) count.unchecked += 1;
     else if (latest.flag === "normal") count.inRange += 1;
-    else count.outside += 1;
+    else {
+      count.outside += 1;
+      if (latest.flag?.startsWith("critical")) count.critical += 1;
+    }
   }
   return count;
 }
@@ -239,4 +242,57 @@ export function windowDomain(months, now = new Date()) {
 export function latestDate(tests = []) {
   const dates = tests.map((t) => t.latest?.date).filter(Boolean).sort();
   return dates[dates.length - 1] ?? null;
+}
+
+// ── Overview charts ──────────────────────────────────────────────────────────────
+
+// The dot plot shows each result against its own range: 0 is the lower limit, 1 the upper
+// limit, so tests with different units and ranges can share one scale.
+export const PLOT_MIN = -1;
+export const PLOT_MAX = 2;
+
+/**
+ * Where a value sits relative to its range: 0 at the lower limit, 1 at the upper limit.
+ * A range with only an upper limit starts at zero; one with only a lower limit ends at twice it.
+ * Returns null when there is no range to compare with.
+ */
+export function rangeFraction(value, low, high) {
+  if (value == null || (low == null && high == null)) return null;
+  const lo = low ?? 0;
+  const hi = high ?? (lo * 2 || 1);
+  if (hi <= lo) return null;
+  return (value - lo) / (hi - lo);
+}
+
+// Position on the plot as a percentage, kept just inside the edges.
+export function plotPercent(fraction) {
+  const clamped = Math.min(PLOT_MAX, Math.max(PLOT_MIN, fraction));
+  return 2 + ((clamped - PLOT_MIN) / (PLOT_MAX - PLOT_MIN)) * 96;
+}
+
+// How far outside the range, in words: "1.4x the upper limit", "60% of the lower limit".
+export function distanceText(latest) {
+  if (!latest || latest.flag === "normal") return "";
+  const { value, ref_low: low, ref_high: high } = latest;
+  if (high != null && high > 0 && value > high && value / high >= 1.1) return `${(value / high).toFixed(1)}x the upper limit`;
+  if (low != null && low > 0 && value < low && value / low <= 0.9) return `${Math.round((value / low) * 100)}% of the lower limit`;
+  return "";
+}
+
+/**
+ * Tests ordered for the dot plot: results outside the range first (furthest out on top),
+ * then unchecked ones, then those in range.
+ */
+export function plotOrder(tests = []) {
+  const away = (t) => {
+    const n = rangeFraction(t.latest.value, t.latest.ref_low, t.latest.ref_high);
+    if (n == null) return 0;
+    return n < 0 ? -n : n > 1 ? n - 1 : 0;
+  };
+  const group = (t) => (!t.latest.trusted ? 1 : t.latest.flag === "normal" ? 2 : 0);
+  return tests
+    .filter((t) => t.latest)
+    .map((t, i) => ({ t, i, g: group(t), d: away(t) }))
+    .sort((a, b) => a.g - b.g || (a.g === 2 ? a.i - b.i : b.d - a.d))
+    .map((x) => x.t);
 }
