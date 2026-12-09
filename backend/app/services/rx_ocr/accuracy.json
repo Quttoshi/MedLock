@@ -1,0 +1,126 @@
+{
+ "test_set": {
+  "dataset": "BHCP-DOC (Bukhari et al., ICPR 2026)",
+  "pages": 181,
+  "doctors": 32,
+  "note": "Prescriptions from 32 doctors whose handwriting the models never saw during training."
+ },
+ "readers": [
+  {
+   "name": "Tesseract 5",
+   "description": "Standard OCR engine, no training on handwriting",
+   "medicine_names_correct": 13.8,
+   "medicine_names_correct_in_list": 17.2,
+   "medicine_cer": 0.7254,
+   "english_doses_exact": 8.3,
+   "english_dose_cer": 0.5922
+  },
+  {
+   "name": "TrOCR-base (not fine-tuned)",
+   "description": "Microsoft's handwriting model as downloaded",
+   "medicine_names_correct": 18.7,
+   "medicine_names_correct_in_list": 31.1,
+   "medicine_cer": 0.7413,
+   "english_doses_exact": 3.5,
+   "english_dose_cer": 0.7906
+  },
+  {
+   "name": "TrOCR-base + diagnosis words",
+   "description": "Fine-tuned with 231 extra diagnosis/symptom crops",
+   "medicine_names_correct": 38.4,
+   "medicine_names_correct_in_list": 69.3,
+   "medicine_cer": 0.3928,
+   "english_doses_exact": 27.2,
+   "english_dose_cer": 0.3924
+  },
+  {
+   "name": "TrOCR-base fine-tuned (used in MedLock)",
+   "description": "Fine-tuned on 2,848 BHCP crops",
+   "medicine_names_correct": 41.8,
+   "medicine_names_correct_in_list": 73.5,
+   "medicine_cer": 0.3567,
+   "english_doses_exact": 29.4,
+   "english_dose_cer": 0.3894
+  }
+ ],
+ "pipeline": {
+  "medicines_found": 83.3,
+  "medicine_names_correct": 36.4,
+  "medicine_names_correct_in_list": 64.4,
+  "names_in_drug_list": 50.7,
+  "flagged_for_review": 88.4,
+  "correct_when_not_flagged": 91.5,
+  "english_doses_found": 44.8,
+  "urdu_doses_found": 63.1,
+  "urdu_meanings_micro_f1": 0.8488,
+  "urdu_meanings_all_right": 69.0
+ },
+ "urdu_meanings": {
+  "morning": 0.9212,
+  "noon": 0.6842,
+  "evening": 0.9014,
+  "night": 0.5909,
+  "daily": 0.839,
+  "after_meal": 0.7879,
+  "before_meal": 0.6667,
+  "continue": 0.9388,
+  "days": 0.8182,
+  "count": 0.9097
+ },
+ "detection": {
+  "medicine": {
+   "precision": 84.4,
+   "recall": 83.3
+  },
+  "dosage_en": {
+   "precision": 55.0,
+   "recall": 44.8
+  },
+  "dosage_ur": {
+   "precision": 64.5,
+   "recall": 63.1
+  },
+  "numeric": {
+   "precision": 37.8,
+   "recall": 49.7
+  },
+  "text": {
+   "precision": 48.9,
+   "recall": 58.5
+  },
+  "strength": {
+   "precision": 72.6,
+   "recall": 48.6
+  }
+ },
+ "drug_lists": [
+  {
+   "list": "BHCP training names",
+   "names": 204,
+   "medicine_names_correct": 34.8
+  },
+  {
+   "list": "+ DRAP generic names",
+   "names": 770,
+   "medicine_names_correct": 34.9
+  },
+  {
+   "list": "+ DRAP generics and brands",
+   "names": 10390,
+   "medicine_names_correct": 35.4
+  }
+ ],
+ "drug_lists_note": "Measured with the first detector.",
+ "limits": [
+  "A medicine name not in the drug list is read fully correctly only about 9% of the time.",
+  "The detector finds only about 45% of English dose boxes.",
+  "A strength written in its own box (such as \u201c500mg\u201d after the name) is found about 49% of the time but is not yet read reliably; a strength written as part of the name is read with it.",
+  "Which dose belongs to which medicine cannot be measured: the dataset does not record it.",
+  "Results are suggestions: every prescription is checked by a doctor before it counts as verified."
+ ],
+ "measures": {
+  "medicine_names_correct": "Share of all medicines on the page whose final name exactly matches what the doctor wrote.",
+  "cer": "Character error rate: share of letters that had to be corrected (lower is better).",
+  "micro_f1": "Balance of precision and recall over all Urdu dose meanings (1.0 is perfect)."
+ }
+}

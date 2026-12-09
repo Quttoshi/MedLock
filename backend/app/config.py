@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     BACKGROUND_JOBS_ENABLED: bool = True
     BACKGROUND_JOBS_INTERVAL_SECONDS: int = 60
 
+    # Handwritten prescription reading (detector + TrOCR + Urdu dose classifier).
+    # The folder holds detector.pt, reader/ (TrOCR), urdu.pt and drug_names.csv; relative to the backend folder.
+    RX_ENABLED: bool = True
+    RX_MODELS_DIR: str = "storage/models/rx"
+    RX_DEVICE: str = ""            # "cuda", "cpu", or empty to use the GPU when there is one
+    RX_MAX_PROCESSING_ATTEMPTS: int = 3
+    # Also read boxes the detector labels "text" and keep those that read as an English dose, when the
+    # reader is at least this sure (it labels about a quarter of English doses as text). -1 turns it off.
+    # On the 181 test pages: English doses found 27% -> 45%, understood correctly 9 -> 44 of 232.
+    RX_TEXT_BOX_MIN_CONF: float = 0.5
+
     # OCR (Windows only — empty on Linux)
     TESSERACT_CMD: str = "tesseract"
     POPPLER_PATH: str = ""

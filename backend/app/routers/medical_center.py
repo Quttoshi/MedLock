@@ -26,6 +26,7 @@ from app.services.encryption_service import encrypt_file, sha256_hash
 from app.services.doctor_verification_service import mark_verified
 from app.services.notification_service import create_notification
 from app.services.ocr_service import run_ocr
+from app.services import prescription_service as prescriptions
 from app.services.storage_service import upload_file, BUCKET_NAME
 
 ALLOWED_CONTENT_TYPES = {
@@ -198,7 +199,10 @@ def upload_report_for_patient(
         pass
 
     try:
-        run_ocr(report, file_bytes, db)
+        if prescriptions.is_prescription(report_type):
+            prescriptions.queue(report, db)
+        else:
+            run_ocr(report, file_bytes, db)
     except Exception:
         pass
 

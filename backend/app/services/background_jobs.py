@@ -14,6 +14,7 @@ from app.services.blockchain_service import confirm_pending_logs, retry_pending_
 from app.services.center_verification_service import expire_lapsed_center_licences
 from app.services.doctor_verification_service import expire_lapsed_licenses
 from app.services.imaging_service import backfill_slice_stacks, process_pending_studies
+from app.services.prescription_service import process_pending_prescriptions
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,7 @@ JOBS = (
     # Imaging first: a processed study queues its blockchain log for the jobs below.
     ("process pending imaging studies", process_pending_studies),
     ("render viewer slices for older imaging studies", backfill_slice_stacks),
+    ("read pending handwritten prescriptions", process_pending_prescriptions),
     ("retry pending blockchain logs", retry_pending_logs),
     ("confirm pending blockchain logs", confirm_pending_logs),
     ("purge expired revoked tokens", purge_expired_revoked_tokens),

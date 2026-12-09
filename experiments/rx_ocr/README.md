@@ -111,6 +111,33 @@ python rx_pipeline.py some_page.jpg                       # prints the result as
 
 **What evaluation can't measure:** whether each dose is linked to the right medicine. BHCP-DOC doesn't record which dose belongs to which medicine, so the linking rule has no ground truth.
 
+## Step 6: install in MedLock
+
+MedLock's backend reads prescriptions with the same code. `backend/app/services/rx_ocr/` holds identical copies of `rx_pipeline.py` and `bhcp_common.py`; after changing either file here, copy it there (a backend test checks that they match).
+
+1. Install the libraries in the backend's environment:
+   ```powershell
+   cd backend
+   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+   pip install -r requirements-rx.txt
+   ```
+2. Put the models in `backend/storage/models/rx/`. This folder is git-ignored, so copy it between laptops by hand.
+
+   | File | Source |
+   |---|---|
+   | `detector.pt` | `models/detector/best.pt` |
+   | `reader/` | everything in `models/reader_base/best/` |
+   | `urdu.pt` | `models/urdu/best.pt` |
+   | `drug_names.csv` | `data/drug_names_all.csv` |
+3. Run `alembic upgrade head` to create the `prescription_readings` table.
+4. After new evaluation results, run `python export_accuracy.py`. It refreshes the accuracy figures the app shows.
+
+What happens in the app:
+- **Upload:** an upload with report type "prescription" (any capitalisation) is read in the background.
+- **Patient:** sees the reading marked "unverified" and can correct it.
+- **Doctor:** a doctor with access can correct it and verify it.
+- **Missing models:** uploads still work, and the prescription shows "not read" with the reason.
+
 ## Moving work between laptops
 
 1. **Code:** commit it on one laptop, then `git pull` on the other. `data/` and `models/` never go into git.

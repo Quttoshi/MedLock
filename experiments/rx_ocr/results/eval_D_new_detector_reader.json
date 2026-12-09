@@ -1,0 +1,143 @@
+{
+ "tag": "D_new_detector_reader",
+ "split": "test",
+ "pages": 181,
+ "boxes": "detector",
+ "reader": "/content/drive/MyDrive/rx_models/reader_v2/best",
+ "drug_list": "drug_names.csv",
+ "drug_list_size": 204,
+ "seconds": 84,
+ "medicine": {
+  "true_medicines": 610,
+  "name_correct": 0.3213,
+  "name_precision": 0.3151,
+  "read_correct": 0.1623,
+  "cer_of_found": 0.3546,
+  "found": 0.8393,
+  "extra_boxes": 110,
+  "in_drug_list": {
+   "share": 0.5066,
+   "name_correct": 0.5631
+  },
+  "not_in_drug_list": {
+   "name_correct": 0.0731,
+   "read_correct": 0.0864
+  },
+  "review": {
+   "share_flagged": 0.8945,
+   "accuracy_when_accepted": 0.9074,
+   "accuracy_when_flagged": 0.321,
+   "accepted": 54,
+   "flagged": 458,
+   "extra_boxes_accepted": 1
+  }
+ },
+ "dose_en": {
+  "n": 63,
+  "cer": 0.6054,
+  "exact": 0.1111,
+  "meanings_exact": 0.1429,
+  "meanings_n": 63
+ },
+ "strength": {
+  "n": 55,
+  "cer": 0.5792,
+  "exact": 0.0
+ },
+ "dose_ur": {
+  "n": 303,
+  "exact_set_accuracy": 0.6898,
+  "macro_f1": 0.778,
+  "micro_f1": 0.8488,
+  "per_label": {
+   "morning": {
+    "f1": 0.9212,
+    "support": 84
+   },
+   "noon": {
+    "f1": 0.6842,
+    "support": 20
+   },
+   "evening": {
+    "f1": 0.9014,
+    "support": 67
+   },
+   "night": {
+    "f1": 0.5909,
+    "support": 36
+   },
+   "daily": {
+    "f1": 0.839,
+    "support": 102
+   },
+   "after_meal": {
+    "f1": 0.7879,
+    "support": 17
+   },
+   "before_meal": {
+    "f1": 0.6667,
+    "support": 11
+   },
+   "continue": {
+    "f1": 0.9388,
+    "support": 26
+   },
+   "days": {
+    "f1": 0.8182,
+    "support": 23
+   },
+   "weeks_months": {
+    "f1": 0.5,
+    "support": 6
+   },
+   "count": {
+    "f1": 0.9097,
+    "support": 157
+   },
+   "as_needed": {
+    "f1": null,
+    "support": 0
+   }
+  }
+ },
+ "linking": {
+  "doses": 567,
+  "unlinked_doses": 7,
+  "medicines_without_dose": 232,
+  "medicines": 622,
+  "medicines_with_strength": 3,
+  "medicines_with_english_dose": 83
+ },
+ "detection": {
+  "medicine": {
+   "precision": 0.8232,
+   "recall": 0.8393,
+   "n": 610
+  },
+  "dosage_en": {
+   "precision": 0.6702,
+   "recall": 0.2716,
+   "n": 232
+  },
+  "dosage_ur": {
+   "precision": 0.6448,
+   "recall": 0.6315,
+   "n": 483
+  },
+  "numeric": {
+   "precision": 0.3875,
+   "recall": 0.495,
+   "n": 501
+  },
+  "text": {
+   "precision": 0.4562,
+   "recall": 0.5846,
+   "n": 1105
+  },
+  "strength": {
+   "precision": 0.7639,
+   "recall": 0.5046,
+   "n": 109
+  }
+ }
+}

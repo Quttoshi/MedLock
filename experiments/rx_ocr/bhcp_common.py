@@ -13,8 +13,9 @@ from pathlib import PurePosixPath
 
 # ---------------------------------------------------------------- classes
 
-# Detector classes, in YOLO index order.
-DETECTOR_CLASSES = ["medicine", "dosage_en", "dosage_ur", "numeric", "text"]
+# Detector classes, in YOLO index order. "strength" (500mg, 5/60) was added in v2 of the labels; the
+# first five keep their indices, so a v1 detector (5 classes) still works with the pipeline.
+DETECTOR_CLASSES = ["medicine", "dosage_en", "dosage_ur", "numeric", "text", "strength"]
 
 # Meanings the Urdu dosage classifier predicts (multi-label).
 URDU_LABELS = [
@@ -170,14 +171,32 @@ def script_of(text: str, fallback: str | None = None) -> str:
 
 
 def region_class(region: Region) -> str | None:
-    """Detector class for a non-personal region, or None if it has no content."""
+    """Detector class for a non-personal region, or None if it has no content.
+
+    English boxes are classed by what they say, not by which field the annotator filled in: in
+    BHCP-DOC most "1+0+1" doses and "500mg" strengths were typed as Numeric Data, and many English
+    "Dosage" boxes hold only a form word such as "tab". (v2 labels; see english_kind.)
+    """
     for field_name, cls in FIELD_PRIORITY:
         if field_name in region.fields:
+            text = region.fields[field_name]
             if cls == "dosage":
-                lang = script_of(region.fields[field_name], region.language)
-                return "dosage_ur" if lang == "ur" else "dosage_en"
+                if script_of(text, region.language) == "ur":
+                    return "dosage_ur"
+                return {"strength": "strength", "form": "text"}.get(english_kind(text), "dosage_en")
+            if cls == "numeric":
+                if _ARABIC_LETTER.search(text):
+                    return "numeric"
+                return {"dose": "dosage_en", "strength": "strength"}.get(english_kind(text), "numeric")
             return cls
     return None
+
+
+def numeric_field_of(region: Region, cls: str) -> str | None:
+    """The field holding an English dose / strength box's text (Dosage, or Numeric Data if relabelled)."""
+    if cls not in ("dosage_en", "strength"):
+        return None
+    return "Dosage" if "Dosage" in region.fields else "Numeric Data"
 
 
 # ---------------------------------------------------------------- Urdu meanings
@@ -254,6 +273,60 @@ def normalize_drug_name(text: str) -> tuple[str, str]:
     for _ in range(2):  # "tab. cap." style double prefixes
         t = _FORM_WORDS.sub("", t)
     return " ".join(t.split()), " ".join(strengths)
+
+
+# English dose / strength / other, from the text of a box (annotation or reader output).
+# Single-digit slots only: "37+0" (weeks of pregnancy) and "15-30" (a range) are not doses.
+_DOSE_SLOTS = re.compile(r"(?<![\d/.])[\d½]\s*[+\-x×*]\s*[\d½](?:\s*[+\-x×*]\s*[\d½])?(?![\d/.])")
+_BLOOD_PRESSURE = re.compile(r"(?<![\d.])(\d{2,3})\s*/\s*(\d{2,3})(?![\d.])")
+_DOSE_FREQ = re.compile(r"\b(?:od|bd|bid|tds|tid|qid|qds|hs|sos|prn|stat)\b")
+_DOSE_WORDS = re.compile(r"morning|noon|evening|night|daily|weekly|monthly|after|before|meal|food|empty|continue"
+                         r"|\bdays?\b|\bweeks?\b|\bmonths?\b|\bhrs?\b|hourly")
+# An amount to take, not a strength: "7ml", "½ tab", "7ml + 7ml + 7ml" (syrups are dosed by volume;
+# a syrup's strength is written per volume, "250mg/5ml", which this does not match).
+_AMOUNT = r"(?:\d+(?:\.\d+)?|½)\s*(?:ml|cc|tsp|tabs?|caps?)"
+_DOSE_AMOUNT = re.compile(rf"^\W*{_AMOUNT}\W*$|(?<![\d/.]){_AMOUNT}\s*\+\s*(?:\d+(?:\.\d+)?|½)")
+_DATE = re.compile(r"\d{1,4}\s*[/.\-]\s*\d{1,2}\s*[/.\-]\s*\d{2,4}")
+_LONG_DIGITS = re.compile(r"\d{5,}")
+
+
+def english_kind(text: str) -> str:
+    """'dose' (1+0+1, BD, 5 days, 7ml), 'strength' (500mg, 5/60), 'form' (tab, cap) or 'number' (anything else).
+
+    Phone numbers, IDs and dates are always 'number', so they never become dose or strength
+    training crops.
+    """
+    t = " ".join(text.lower().split())
+    if not t or _LONG_DIGITS.search(re.sub(r"[\s-]", "", t)) or _DATE.search(t):
+        return "number"
+    spaced = re.sub(r"([\d½])([a-z])", r"\1 \2", t)   # "1od" (dash dropped in reading) = "1 od"
+    if (_DOSE_SLOTS.search(t) or _DOSE_FREQ.search(spaced) or _DOSE_WORDS.search(spaced)
+            or _DOSE_AMOUNT.search(t)):
+        return "dose"
+    if _is_blood_pressure(t):
+        return "number"
+    if _STRENGTH.search(t):
+        return "strength"
+    letters = re.sub(r"[^a-z]+", " ", t).strip()
+    if letters and not re.search(r"\d", t) and not _FORM_WORDS.sub("", _FORM_WORDS.sub("", letters)).strip():
+        return "form"
+    return "number"
+
+
+def _is_blood_pressure(t: str) -> bool:
+    """'120/80' and the like (no unit): a vital sign, not a strength such as '5/80' or '50/500'."""
+    if re.search(r"mg|mcg|ml|iu|%", t):
+        return False
+    return any(80 <= int(a) <= 250 and 40 <= int(b) <= 150 for a, b in _BLOOD_PRESSURE.findall(t))
+
+
+def clean_strength(text: str) -> str:
+    """'(500 mg)' -> '500mg'; '' if the text holds no strength."""
+    t = " ".join(text.lower().split())
+    if _is_blood_pressure(t):
+        return ""
+    found = [m.group(0).replace(" ", "") for m in _STRENGTH.finditer(t)]
+    return " ".join(found)
 
 
 def urdu_meanings(text: str) -> list[str]:

@@ -53,3 +53,7 @@ class MedicalReport(Base):
         "ImagingStudy", back_populates="medical_report", uselist=False,
         cascade="all, delete-orphan", passive_deletes=True,
     )
+    prescription_reading = relationship(
+        "PrescriptionReading", back_populates="medical_report", uselist=False,
+        cascade="all, delete-orphan", passive_deletes=True,
+    )
