@@ -43,8 +43,8 @@ from pathlib import Path
 from PIL import Image
 from rapidfuzz.distance import Levenshtein
 
-from bhcp_common import DETECTOR_CLASSES, URDU_LABELS, normalize_drug_name
-from rx_pipeline import MATCH_SUGGEST, Box, DrugList, RxPipeline, assemble
+from bhcp_common import DETECTOR_CLASSES, URDU_LABELS, clean_strength, normalize_drug_name
+from rx_pipeline import MATCH_SUGGEST, Box, DrugList, RxPipeline, assemble, english_dose_meanings
 
 HERE = Path(__file__).resolve().parent
 
@@ -97,6 +97,14 @@ def main() -> None:
     ap.add_argument("--repetition-penalty", type=float, default=0.0, help="TrOCR: e.g. 1.3 (0 = off)")
     ap.add_argument("--iou", type=float, default=0.5, help="IoU for a detected box to count as the annotated one")
     ap.add_argument("--limit", type=int, default=0, help="only the first N pages (quick check)")
+    ap.add_argument("--no-reclassify", action="store_true",
+                    help="keep the detector's classes as they are (the v1 pipeline, before English boxes were "
+                         "classed by their text)")
+    ap.add_argument("--text-boxes", type=float, default=None, metavar="MIN_CONF",
+                    help="also read 'text' boxes and keep those that read as a dose or strength with at "
+                         "least this reader confidence, e.g. 0 or 0.5 (default: not read)")
+    ap.add_argument("--no-plus-repair", action="store_true",
+                    help="keep readings like '11111' as they are (see rx_pipeline.repair_plus_signs)")
     ap.add_argument("--tag", default=None)
     ap.add_argument("--out", type=Path, default=HERE / "results")
     args = ap.parse_args()
@@ -108,6 +116,8 @@ def main() -> None:
     rx = RxPipeline.load(args.detector, args.reader, args.urdu, args.drugs, args.device, args.beams,
                          need_detector=args.boxes == "detector",
                          no_repeat_ngram_size=args.no_repeat_ngram, repetition_penalty=args.repetition_penalty)
+    rx.text_box_min_conf = args.text_boxes
+    rx.repair_plus = not args.no_plus_repair
     drugs: DrugList | None = rx.drugs
     in_list = set(drugs.names) if drugs else set()
     print(f"{len(pages)} {args.split} pages, boxes={args.boxes}, reader={rx.reader.name}, "
@@ -118,13 +128,18 @@ def main() -> None:
     med_split = {True: Counter(), False: Counter()}   # by "true name is in the drug list"
     review = Counter()
     den_cer, den_exact, den_n = [0, 0], 0, 0
+    den_meaning_exact, den_meaning_n = 0, 0          # English doses whose meanings come out right
+    st_cer, st_exact, st_n = [0, 0], 0, 0            # strengths ("500mg")
     ur_tp, ur_fp, ur_fn = Counter(), Counter(), Counter()
     ur_exact, ur_n = 0, 0
     det = {c: Counter() for c in DETECTOR_CLASSES}
     links = Counter()
+    en_fate = {"dosage_en": Counter(), "strength": Counter()}   # where each annotated English box ended up
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "examples").mkdir(exist_ok=True)
     ex_file = open(args.out / "examples" / f"{tag}.jsonl", "w", encoding="utf-8")
+    # One line per annotated English dose / strength: text only (reference and what was read), no images.
+    trace_file = open(args.out / "examples" / f"{tag}_english.jsonl", "w", encoding="utf-8")
     t0 = time.time()
 
     for n_page, page in enumerate(pages, 1):
@@ -134,12 +149,31 @@ def main() -> None:
             pred = [Box(r["cls"], tuple(map(float, r["box"]))) for r in gt]
         else:
             pred = rx.detector(img)
-        rx.read_boxes(img, pred)
+        det_cls = [p.cls for p in pred]
+        # Annotated boxes keep their class; detected English boxes are classed by what they say.
+        rx.read_boxes(img, pred, reclassify=args.boxes == "detector" and not args.no_reclassify)
         result = assemble(pred, drugs)
 
         # Which predicted box is which annotated box.
-        pairs = align(gt, pred, args.iou if args.boxes == "detector" else 0.99)
+        thr = args.iou if args.boxes == "detector" else 0.99
+        pairs = align(gt, pred, thr)
         g2p = dict(pairs)
+
+        # Each annotated English dose / strength: was it found at all (any class), what did the
+        # detector call it, what was read, and what class did it end up as.
+        for gi, g in enumerate(gt):
+            if g["cls"] not in en_fate or "text" not in g:
+                continue
+            best = max(((iou(g["box"], p.box), pi) for pi, p in enumerate(pred)), default=(0.0, None))
+            if best[0] < thr:
+                fate, rec = "not found", {}
+            else:
+                p = pred[best[1]]
+                fate = ("right class" if p.cls == g["cls"] else f"detected {det_cls[best[1]]} -> {p.cls}")
+                rec = {"det_cls": det_cls[best[1]], "cls": p.cls, "read": p.raw_text, "final": p.text}
+            en_fate[g["cls"]][fate] += 1
+            trace_file.write(json.dumps({"kind": g["cls"], "ref": g["text"], "iou": round(best[0], 2),
+                                         "fate": fate, **rec}, ensure_ascii=False) + "\n")
         if args.boxes == "detector":
             for c in DETECTOR_CLASSES:
                 n_gt = sum(r["cls"] == c for r in gt)
@@ -165,7 +199,7 @@ def main() -> None:
             p = pred[pi]
             it = item_by_box.get(tuple(round(v) for v in p.box))
             read_name = normalize_drug_name(p.text or "")[0]
-            final = it["medicine"]["match_name"] if it and it["medicine"]["match_name"] else read_name
+            final = (it["medicine"]["match_name"] or it["medicine"]["name"]) if it else read_name
             ok = final == true_name
             med["found"] += 1
             med["read_correct"] += read_name == true_name
@@ -194,6 +228,17 @@ def main() -> None:
                 den_cer[1] += max(1, len(ref))
                 den_exact += ref == (p.text or "")
                 den_n += 1
+                true_meanings = english_dose_meanings(g["text"])
+                if true_meanings:
+                    den_meaning_n += 1
+                    den_meaning_exact += set(true_meanings) == set(p.meanings)
+            elif g["cls"] == "strength" and "text" in g:
+                ref = clean_strength(g["text"]) or norm(g["text"])
+                hyp = clean_strength(p.text or "") or norm(p.text or "")
+                st_cer[0] += Levenshtein.distance(ref, hyp)
+                st_cer[1] += max(1, len(ref))
+                st_exact += ref == hyp
+                st_n += 1
             elif g["cls"] == "dosage_ur" and g.get("meanings"):
                 t, h = set(g["meanings"]), set(p.meanings)
                 ur_exact += t == h
@@ -207,11 +252,15 @@ def main() -> None:
         links["unlinked"] += len(result["unlinked_doses"])
         links["medicines_without_dose"] += sum(not it["doses"] for it in result["items"])
         links["medicines"] += len(result["items"])
+        links["medicines_with_strength"] += sum(bool(it["medicine"]["strength"]) for it in result["items"])
+        links["medicines_with_english_dose"] += sum(any(d["lang"] == "en" for d in it["doses"])
+                                                    for it in result["items"])
         ex_file.write(json.dumps({"page": page["page"], "doctor": page["doctor"], "result": result},
                                  ensure_ascii=False) + "\n")
         if n_page % 20 == 0:
             print(f"  {n_page}/{len(pages)} pages  ({time.time() - t0:.0f}s)")
     ex_file.close()
+    trace_file.close()
 
     medicine = {
         "true_medicines": med["gt"],
@@ -240,13 +289,18 @@ def main() -> None:
         "tag": tag, "split": args.split, "pages": len(pages), "boxes": args.boxes, "reader": rx.reader.name,
         "drug_list": args.drugs.name, "drug_list_size": len(in_list), "seconds": round(time.time() - t0),
         "medicine": medicine,
-        "dose_en": {"n": den_n, "cer": ratio(den_cer[0], den_cer[1]), "exact": ratio(den_exact, den_n)},
+        "dose_en": {"n": den_n, "cer": ratio(den_cer[0], den_cer[1]), "exact": ratio(den_exact, den_n),
+                    "meanings_exact": ratio(den_meaning_exact, den_meaning_n), "meanings_n": den_meaning_n},
+        "strength": {"n": st_n, "cer": ratio(st_cer[0], st_cer[1]), "exact": ratio(st_exact, st_n)},
         "dose_ur": {"n": ur_n, "exact_set_accuracy": ratio(ur_exact, ur_n),
                     "macro_f1": round(sum(f1s) / len(f1s), 4) if f1s else None,
                     "micro_f1": f1(sum(ur_tp.values()), sum(ur_fp.values()), sum(ur_fn.values())),
                     "per_label": ur_labels},
         "linking": {"doses": links["doses"], "unlinked_doses": links["unlinked"],
-                    "medicines_without_dose": links["medicines_without_dose"], "medicines": links["medicines"]},
+                    "medicines_without_dose": links["medicines_without_dose"], "medicines": links["medicines"],
+                    "medicines_with_strength": links["medicines_with_strength"],
+                    "medicines_with_english_dose": links["medicines_with_english_dose"]},
+        "english_box_fate": {k: dict(v.most_common()) for k, v in en_fate.items()},
     }
     if args.boxes == "detector":
         summary["detection"] = {c: {"precision": ratio(v["tp"], v["tp"] + v["fp"]),
@@ -263,9 +317,15 @@ def main() -> None:
     r = m["review"]
     print(f"  flagged for review {r['share_flagged']}; correct when accepted {r['accuracy_when_accepted']}"
           f" ({r['accepted']}), when flagged {r['accuracy_when_flagged']} ({r['flagged']})")
-    print(f"English doses: CER {summary['dose_en']['cer']}, exact {summary['dose_en']['exact']} (n={den_n})")
+    print(f"English doses: CER {summary['dose_en']['cer']}, exact {summary['dose_en']['exact']} (n={den_n}),"
+          f" meanings right {summary['dose_en']['meanings_exact']} (n={den_meaning_n})")
+    print(f"Strengths: CER {summary['strength']['cer']}, exact {summary['strength']['exact']} (n={st_n});"
+          f" medicines with a strength {links['medicines_with_strength']}/{links['medicines']},"
+          f" with an English dose {links['medicines_with_english_dose']}/{links['medicines']}")
     u = summary["dose_ur"]
     print(f"Urdu doses: exact-set {u['exact_set_accuracy']}, macro-F1 {u['macro_f1']}, micro-F1 {u['micro_f1']} (n={ur_n})")
+    for k, v in en_fate.items():
+        print(f"where annotated {k} boxes went: " + ", ".join(f"{f} {c}" for f, c in v.most_common()))
     if "detection" in summary:
         print("detection (IoU %.1f): " % args.iou + ", ".join(
             f"{c} P{v['precision']} R{v['recall']}" for c, v in summary["detection"].items()))

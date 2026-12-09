@@ -12,7 +12,9 @@ Reads the zip directly (path from --zip or the BHCP_ZIP environment variable) an
   data/stats.json                          counts
 
 Personal Information boxes are painted over before anything is saved, and their text is
-never written or printed. Numeric and free-text boxes keep their class but not their text.
+never written or printed. Numeric and free-text boxes keep their class but not their text, except
+Numeric boxes that hold an English dose ("1+0+1") or strength ("500mg"): those become dosage_en /
+strength boxes with their text (v2 labels; phone numbers, IDs and dates never qualify).
 
 BHCP-DOC: academic, non-commercial use only; cite Bukhari et al., ICPR 2026; no redistribution.
 Keep `data/` out of git and off cloud storage.
@@ -39,7 +41,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 from bhcp_common import (
-    DETECTOR_CLASSES, PERSONAL, URDU_LABELS, Page, Region, load_pages, region_class, script_of, urdu_meanings,
+    DETECTOR_CLASSES, PERSONAL, URDU_LABELS, Page, Region, load_pages, numeric_field_of, region_class, script_of,
+    urdu_meanings,
 )
 
 HERE = Path(__file__).resolve().parent
@@ -53,7 +56,7 @@ LONG_NUMBER = re.compile(r"\d[\d\s-]{4,}\d")      # phone / registration numbers
 OUTPUT_DIRS = ("yolo", "crops_en", "crops_ur", "pages", "preview")
 PREVIEW_COLOURS = {
     "medicine": (220, 40, 40), "dosage_en": (30, 110, 230), "dosage_ur": (20, 160, 60),
-    "numeric": (230, 140, 0), "text": (120, 120, 120), "masked": (200, 0, 200),
+    "numeric": (230, 140, 0), "text": (120, 120, 120), "strength": (0, 170, 170), "masked": (200, 0, 200),
 }
 
 
@@ -235,6 +238,12 @@ def prepare(zip_path: str, out: Path, seed: int, n_preview: int) -> dict:
                 box = clip_box(r, W, H, stats)
                 if box:
                     content.append((cls, box, r))
+                    source = next(f for f in ("Medicine Name", "Dosage", "Numeric Data") if f in r.fields) \
+                        if set(r.fields) & {"Medicine Name", "Dosage", "Numeric Data"} else None
+                    if source == "Numeric Data" and cls != "numeric":
+                        stats[f"relabelled_numeric_to_{cls}"] += 1
+                    elif source == "Dosage" and cls in ("strength", "text"):
+                        stats[f"relabelled_dosage_to_{cls}"] += 1
             if any(r.is_ambiguous and not r.is_personal for r in page.regions):
                 stats["regions_ambiguous"] += sum(r.is_ambiguous and not r.is_personal for r in page.regions)
 
@@ -248,11 +257,15 @@ def prepare(zip_path: str, out: Path, seed: int, n_preview: int) -> dict:
             for j, (cls, box, r) in enumerate(content):
                 if r.is_ambiguous:
                     continue
-                if cls in ("medicine", "dosage_en"):
-                    field = "Medicine Name" if cls == "medicine" else "Dosage"
+                if cls in ("medicine", "dosage_en", "strength"):
+                    field = "Medicine Name" if cls == "medicine" else numeric_field_of(r, cls)
                     text = r.fields[field]
-                    if script_of(text, r.language) != "en":
+                    # Numbers carry no script; the Language attribute only decides for Dosage boxes.
+                    if script_of(text, r.language if field != "Numeric Data" else None) != "en":
                         stats["medicine_boxes_in_urdu_script"] += 1
+                        continue
+                    if field == "Numeric Data" and (LONG_NUMBER.search(text) or text.strip().lower() in personal_texts):
+                        stats["numeric_skipped_as_personal"] += 1
                         continue
                     rel = f"crops_en/{split}/{stem}_{j:03d}.jpg"
                     save_crop(img, box, out / rel)
@@ -294,10 +307,13 @@ def prepare(zip_path: str, out: Path, seed: int, n_preview: int) -> dict:
                 entry = {"cls": cls, "box": [round(v * scale) for v in (x1, y1, x2, y2)]}
                 if cls == "medicine":
                     entry["text"] = r.fields["Medicine Name"]
-                elif cls in ("dosage_en", "dosage_ur"):
+                elif cls == "dosage_ur":
                     entry["text"] = r.fields["Dosage"]
-                    if cls == "dosage_ur":
-                        entry["meanings"] = urdu_meanings(entry["text"])
+                    entry["meanings"] = urdu_meanings(entry["text"])
+                elif cls in ("dosage_en", "strength"):
+                    text = r.fields[numeric_field_of(r, cls)]
+                    if not LONG_NUMBER.search(text):
+                        entry["text"] = text
                 if r.is_ambiguous:
                     entry["ambiguous"] = True
                 page_regions.append(entry)

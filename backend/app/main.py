@@ -9,13 +9,17 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.rate_limit import limiter
-from app.routers import auth, notifications, reports, access_requests, admin, doctor, medical_center, imaging, threads, patients, emergency, results
+from app.routers import auth, notifications, reports, access_requests, admin, doctor, medical_center, imaging, threads, patients, emergency, results, prescriptions
 from app.services import background_jobs
+from app.services import prescription_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     task = asyncio.create_task(background_jobs.run_forever()) if settings.BACKGROUND_JOBS_ENABLED else None
+    if settings.BACKGROUND_JOBS_ENABLED:
+        # Loading the prescription models takes about a minute; do it now, not on the first upload.
+        prescription_service.warm_up()
     yield
     if task:
         task.cancel()
@@ -43,6 +47,7 @@ app.include_router(threads.router)
 app.include_router(patients.router)
 app.include_router(emergency.router)
 app.include_router(results.router)
+app.include_router(prescriptions.router)
 app.include_router(reports.router)
 app.include_router(notifications.router)
 app.include_router(access_requests.router)

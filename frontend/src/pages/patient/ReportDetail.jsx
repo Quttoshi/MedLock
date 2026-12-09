@@ -8,6 +8,14 @@ import ImagingStudyView from "../../components/ImagingStudyView";
 import ReportThreads from "../../components/ReportThreads";
 import ReportResults from "../../components/results/ReportResults";
 import { getMyReportResults } from "../../api/results";
+import PrescriptionReading from "../../components/prescriptions/PrescriptionReading";
+import {
+  getMyPrescription,
+  getMyPrescriptionPage,
+  isPrescription,
+  retryMyPrescription,
+  saveMyPrescription,
+} from "../../api/prescriptions";
 import { imagingDownloadName } from "../../utils/imaging";
 import StatusPill from "../../components/ui/StatusPill";
 import { sourceLabel } from "../../adapters/patientStory";
@@ -57,6 +65,10 @@ function ReportDetail() {
   );
 
   const fetchResults = useCallback(() => getMyReportResults(token, id), [id, token]);
+  const fetchPrescription = useCallback(() => getMyPrescription(token, id), [id, token]);
+  const fetchPrescriptionPage = useCallback(() => getMyPrescriptionPage(token, id), [id, token]);
+  const savePrescription = useCallback((items) => saveMyPrescription(token, id, items), [id, token]);
+  const retryPrescription = useCallback(() => retryMyPrescription(token, id), [id, token]);
 
   // ── Fetch Report + Blockchain ────────────────────────
   useEffect(() => {
@@ -179,8 +191,24 @@ function ReportDetail() {
         </section>
       )}
 
+      {/* A handwritten prescription: the medicines MedLock read. The patient can correct
+          them; only a doctor can verify them. */}
+      {isPrescription(report.report_type) && (
+        <PrescriptionReading
+          token={token}
+          load={fetchPrescription}
+          loadPage={fetchPrescriptionPage}
+          save={savePrescription}
+          retry={retryPrescription}
+          canEdit
+          role="patient"
+        />
+      )}
+
       {/* Values read from a lab report, with range bars; the patient can check them. */}
-      {report.report_type !== "imaging" && <ReportResults token={token} load={fetchResults} canConfirm />}
+      {report.report_type !== "imaging" && !isPrescription(report.report_type) && (
+        <ReportResults token={token} load={fetchResults} canConfirm />
+      )}
 
       {/* Questions: private threads with the doctors who have access. Medical-center
           uploads can be discussed once the patient approves them. */}

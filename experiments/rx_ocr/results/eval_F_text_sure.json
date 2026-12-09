@@ -1,0 +1,162 @@
+{
+ "tag": "F_text_sure",
+ "split": "test",
+ "pages": 181,
+ "boxes": "detector",
+ "reader": "/content/drive/MyDrive/rx_models/reader_base/best",
+ "drug_list": "drug_names.csv",
+ "drug_list_size": 204,
+ "seconds": 154,
+ "medicine": {
+  "true_medicines": 610,
+  "name_correct": 0.3639,
+  "name_precision": 0.3688,
+  "read_correct": 0.182,
+  "cer_of_found": 0.3425,
+  "found": 0.8328,
+  "extra_boxes": 94,
+  "in_drug_list": {
+   "share": 0.5066,
+   "name_correct": 0.644
+  },
+  "not_in_drug_list": {
+   "name_correct": 0.0764,
+   "read_correct": 0.0897
+  },
+  "review": {
+   "share_flagged": 0.8839,
+   "accuracy_when_accepted": 0.9153,
+   "accuracy_when_flagged": 0.3742,
+   "accepted": 59,
+   "flagged": 449,
+   "extra_boxes_accepted": 2
+  }
+ },
+ "dose_en": {
+  "n": 104,
+  "cer": 0.3997,
+  "exact": 0.3558,
+  "meanings_exact": 0.4272,
+  "meanings_n": 103
+ },
+ "strength": {
+  "n": 53,
+  "cer": 0.5261,
+  "exact": 0.0
+ },
+ "dose_ur": {
+  "n": 303,
+  "exact_set_accuracy": 0.6898,
+  "macro_f1": 0.778,
+  "micro_f1": 0.8488,
+  "per_label": {
+   "morning": {
+    "f1": 0.9212,
+    "support": 84
+   },
+   "noon": {
+    "f1": 0.6842,
+    "support": 20
+   },
+   "evening": {
+    "f1": 0.9014,
+    "support": 67
+   },
+   "night": {
+    "f1": 0.5909,
+    "support": 36
+   },
+   "daily": {
+    "f1": 0.839,
+    "support": 102
+   },
+   "after_meal": {
+    "f1": 0.7879,
+    "support": 17
+   },
+   "before_meal": {
+    "f1": 0.6667,
+    "support": 11
+   },
+   "continue": {
+    "f1": 0.9388,
+    "support": 26
+   },
+   "days": {
+    "f1": 0.8182,
+    "support": 23
+   },
+   "weeks_months": {
+    "f1": 0.5,
+    "support": 6
+   },
+   "count": {
+    "f1": 0.9097,
+    "support": 157
+   },
+   "as_needed": {
+    "f1": null,
+    "support": 0
+   }
+  }
+ },
+ "linking": {
+  "doses": 662,
+  "unlinked_doses": 13,
+  "medicines_without_dose": 208,
+  "medicines": 602,
+  "medicines_with_strength": 0,
+  "medicines_with_english_dose": 130
+ },
+ "english_box_fate": {
+  "dosage_en": {
+   "right class": 101,
+   "not found": 95,
+   "detected dosage_ur -> dosage_ur": 17,
+   "detected text -> text": 12,
+   "detected medicine -> medicine": 4,
+   "detected numeric -> numeric": 2,
+   "detected medicine -> numeric": 1
+  },
+  "strength": {
+   "right class": 49,
+   "not found": 33,
+   "detected numeric -> numeric": 17,
+   "detected text -> text": 7,
+   "detected medicine -> numeric": 2,
+   "detected dosage_ur -> dosage_ur": 1
+  }
+ },
+ "detection": {
+  "medicine": {
+   "precision": 0.8439,
+   "recall": 0.8328,
+   "n": 610
+  },
+  "dosage_en": {
+   "precision": 0.5503,
+   "recall": 0.4483,
+   "n": 232
+  },
+  "dosage_ur": {
+   "precision": 0.6448,
+   "recall": 0.6315,
+   "n": 483
+  },
+  "numeric": {
+   "precision": 0.3778,
+   "recall": 0.497,
+   "n": 501
+  },
+  "text": {
+   "precision": 0.489,
+   "recall": 0.5846,
+   "n": 1105
+  },
+  "strength": {
+   "precision": 0.726,
+   "recall": 0.4862,
+   "n": 109
+  }
+ }
+}

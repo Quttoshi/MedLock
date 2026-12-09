@@ -11,6 +11,7 @@ from app.services.encryption_service import encrypt_file, sha256_hash, decrypt_f
 from app.services.storage_service import upload_file, delete_file
 from app.services.notification_service import create_notification
 from app.services.ocr_service import run_ocr
+from app.services import prescription_service as prescriptions
 from app.services.blockchain_service import log_event as blockchain_log
 
 logger = logging.getLogger(__name__)
@@ -79,9 +80,13 @@ def upload_report(file: UploadFile, report_type: str, current_user: User, db: Se
     except Exception:
         pass
 
-    # Run OCR on the original (unencrypted) file bytes
+    # Handwritten prescriptions go to the prescription models (read in the background);
+    # everything else to the printed-report OCR, on the original (unencrypted) file bytes.
     try:
-        run_ocr(report, file_bytes, db)
+        if prescriptions.is_prescription(report_type):
+            prescriptions.queue(report, db)
+        else:
+            run_ocr(report, file_bytes, db)
     except Exception:
         logger.exception("Unexpected OCR failure for report %s", report.id)
 

@@ -17,6 +17,14 @@ import IntegrityCheck from "../../components/IntegrityCheck";
 import ReportThreads from "../../components/ReportThreads";
 import ReportResults from "../../components/results/ReportResults";
 import { getPatientReportResults } from "../../api/results";
+import PrescriptionReading from "../../components/prescriptions/PrescriptionReading";
+import {
+  getPatientPrescription,
+  getPatientPrescriptionPage,
+  isPrescription,
+  savePatientPrescription,
+  verifyPatientPrescription,
+} from "../../api/prescriptions";
 import { getActiveEmergencies } from "../../api/emergency";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { parseServerDate } from "../../utils/dates";
@@ -39,6 +47,23 @@ function ReportViewer() {
 
   const fetchResults = useCallback(
     () => getPatientReportResults(token, patientId, reportId),
+    [token, patientId, reportId]
+  );
+
+  const fetchPrescription = useCallback(
+    () => getPatientPrescription(token, patientId, reportId),
+    [token, patientId, reportId]
+  );
+  const fetchPrescriptionPage = useCallback(
+    () => getPatientPrescriptionPage(token, patientId, reportId),
+    [token, patientId, reportId]
+  );
+  const savePrescription = useCallback(
+    (items) => savePatientPrescription(token, patientId, reportId, items),
+    [token, patientId, reportId]
+  );
+  const verifyPrescription = useCallback(
+    () => verifyPatientPrescription(token, patientId, reportId),
     [token, patientId, reportId]
   );
 
@@ -239,9 +264,23 @@ function ReportViewer() {
         <IntegrityCheck verify={() => verifyReport(token, patientId, reportId)} />
       </section>
 
+      {/* A handwritten prescription: the doctor corrects the medicines MedLock read and
+          verifies them. Emergency access is read-only. */}
+      {isPrescription(report.report_type) && (
+        <PrescriptionReading
+          token={token}
+          load={fetchPrescription}
+          loadPage={fetchPrescriptionPage}
+          save={savePrescription}
+          verify={inEmergency ? undefined : verifyPrescription}
+          canEdit={!inEmergency}
+          role="doctor"
+        />
+      )}
+
       {/* Values read from the report. A doctor with access the patient granted can
           confirm or correct them; emergency access is read-only. */}
-      {report.report_type !== "imaging" && (
+      {report.report_type !== "imaging" && !isPrescription(report.report_type) && (
         <ReportResults token={token} load={fetchResults} canConfirm={!inEmergency} />
       )}
 

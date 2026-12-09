@@ -121,7 +121,9 @@ def evaluate(model, processor, loader, device, beams: int) -> dict:
     for batch in loader:
         with torch.autocast(device.type, dtype=dtype or torch.float32, enabled=dtype is not None):
             # use_cache: gradient checkpointing turns the decoder cache off, which makes generation very slow
-            ids = model.generate(batch["pixel_values"].to(device), num_beams=beams, use_cache=True)
+            # no_repeat_ngram_size as in rx_pipeline: without it short crops ("1+1+1") loop and swamp the CER
+            ids = model.generate(batch["pixel_values"].to(device), num_beams=beams, use_cache=True,
+                                 no_repeat_ngram_size=4)
         hyps += [norm(t) for t in processor.batch_decode(ids, skip_special_tokens=True)]
         refs += [norm(t) for t in batch["texts"]]
         kinds += batch["kinds"]
@@ -233,7 +235,8 @@ def main() -> None:
                         "val_cer": val["all"]["cer"], "val_exact": val["all"]["exact"]})
         mem = f"  peak GPU {torch.cuda.max_memory_allocated(device) / 2**30:.1f} GB" if device.type == "cuda" else ""
         print(f"epoch {epoch:2d}  step {step}  loss {history[-1]['loss']:.4f}  val CER {val['all']['cer']:.4f}"
-              f"  exact {val['all']['exact']:.3f}  ({time.time() - t0:.0f}s){mem}", flush=True)
+              f"  exact {val['all']['exact']:.3f}  ({time.time() - t0:.0f}s){mem}  | "
+              + "  ".join(f"{k} {val[k]['cer']:.3f}" for k in sorted(kinds) if val.get(k)), flush=True)
         if val["all"]["cer"] < best_cer:
             best_cer = val["all"]["cer"]
             model.save_pretrained(args.out / "best")

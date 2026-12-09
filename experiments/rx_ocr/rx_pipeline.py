@@ -1,10 +1,11 @@
 """Read a handwritten prescription page with the three trained models.
 
   page image
-    -> ① detector       boxes: medicine, dosage_en, dosage_ur, numeric, text
-    -> ② TrOCR reader   text of every medicine and English dose box
+    -> ① detector       boxes: medicine, dosage_en, dosage_ur, numeric, text, strength
+    -> ② TrOCR reader   text of every medicine, English dose, strength and number box; English boxes are
+                        then classed by what they say ("1+0+1" is a dose, "500mg" a strength)
     -> ③ Urdu classifier meanings of every Urdu dose box (morning, night, after_meal, ...)
-    -> assembly         each dose linked to its medicine; medicine names matched to the drug list
+    -> assembly         each dose and strength linked to its medicine; names matched to the drug list
     -> result           medicines in reading order, each with a confidence and a needs_review flag
 
 The result is a suggestion for a person to confirm, never a final prescription: anything the
@@ -36,9 +37,16 @@ import torch
 from PIL import Image, ImageOps
 from rapidfuzz import fuzz, process
 
-from bhcp_common import DETECTOR_CLASSES, URDU_LABELS, normalize_drug_name
+try:   # inside MedLock's backend this file sits in a package next to bhcp_common.py
+    from .bhcp_common import DETECTOR_CLASSES, URDU_LABELS, clean_strength, english_kind, normalize_drug_name
+except ImportError:
+    from bhcp_common import DETECTOR_CLASSES, URDU_LABELS, clean_strength, english_kind, normalize_drug_name
+
+# This file has no imports from the training scripts, so MedLock's backend carries an identical
+# copy (backend/app/services/rx_ocr/). Keep the two in sync: copy this file there after changing it.
 
 HERE = Path(__file__).resolve().parent
+TROCR_IDS = {"base": "microsoft/trocr-base-handwritten", "small": "microsoft/trocr-small-handwritten"}
 DEFAULT_DETECTOR = HERE / "models" / "detector" / "best.pt"
 DEFAULT_READER = HERE / "models" / "reader_base" / "best"
 DEFAULT_URDU = HERE / "models" / "urdu" / "best.pt"
@@ -63,8 +71,9 @@ class Box:
     cls: str
     box: tuple[float, float, float, float]   # x1, y1, x2, y2 in page pixels
     det_conf: float = 1.0                    # 1.0 for ground-truth boxes
-    text: str | None = None                  # reader output (medicine, dosage_en)
+    text: str | None = None                  # reader output (medicine, dosage_en, strength)
     read_conf: float | None = None
+    raw_text: str | None = None              # what the reader read, kept even when a number box is dropped
     meanings: list[str] = field(default_factory=list)
     meaning_probs: dict[str, float] = field(default_factory=dict)
 
@@ -115,25 +124,51 @@ class Detector:
 
 # ---------------------------------------------------------------- ② readers
 
+def _amp_dtype(device: torch.device):
+    """bf16 where the GPU supports it natively, fp16 on older GPUs (e.g. T4), full precision on CPU."""
+    if device.type != "cuda":
+        return None
+    try:
+        native_bf16 = torch.cuda.is_bf16_supported(including_emulation=False)
+    except TypeError:
+        native_bf16 = torch.cuda.is_bf16_supported()
+    return torch.bfloat16 if native_bf16 else torch.float16
+
+
+def _first(*values):
+    return next((v for v in values if v is not None), None)
+
+
+def _configure_tokens(model, tokenizer, max_len: int, beams: int) -> None:
+    """TrOCR starts decoding with token 2 (</s>, as in fairseq); take the checkpoint's own values first."""
+    cfg, gen = model.config, model.generation_config
+    cfg.decoder_start_token_id = _first(cfg.decoder_start_token_id, gen.decoder_start_token_id,
+                                        cfg.decoder.decoder_start_token_id, tokenizer.eos_token_id)
+    cfg.pad_token_id = _first(cfg.pad_token_id, gen.pad_token_id, cfg.decoder.pad_token_id, tokenizer.pad_token_id)
+    cfg.eos_token_id = _first(cfg.eos_token_id, gen.eos_token_id, cfg.decoder.eos_token_id, tokenizer.eos_token_id)
+    gen.decoder_start_token_id, gen.pad_token_id, gen.eos_token_id = (
+        cfg.decoder_start_token_id, cfg.pad_token_id, cfg.eos_token_id)
+    gen.max_new_tokens, gen.num_beams = max_len, beams
+
+
 class TrOCRReader:
     """Fine-tuned (or pretrained) TrOCR. Confidence = average per-token probability of the output."""
 
     def __init__(self, model: str | Path, device: str, beams: int = 4, max_len: int = 48, batch: int = 16,
                  **generate_kwargs):
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
-        from train_reader import MODEL_IDS, amp_dtype, configure_tokens
-        model_id = MODEL_IDS.get(str(model), str(model))
+        model_id = TROCR_IDS.get(str(model), str(model))
         self.name = model_id
         self.device = torch.device(device)
         self.processor = TrOCRProcessor.from_pretrained(model_id)
         self.model = VisionEncoderDecoderModel.from_pretrained(model_id).to(self.device).eval()
-        configure_tokens(self.model, self.processor.tokenizer, max_len, beams)
+        _configure_tokens(self.model, self.processor.tokenizer, max_len, beams)
         self.beams, self.max_len, self.batch = beams, max_len, batch
         # Blocking repeated 4-grams removed every "1111111..." loop on the test doses (18 -> 0)
         # without changing exact accuracy; normal doses like "1+1+1" never repeat a 4-gram.
         generate_kwargs.setdefault("no_repeat_ngram_size", 4)
         self.generate_kwargs = {k: v for k, v in generate_kwargs.items() if v}
-        self.dtype = amp_dtype(self.device)
+        self.dtype = _amp_dtype(self.device)
 
     @torch.no_grad()
     def __call__(self, crops: list[Image.Image]) -> list[tuple[str, float]]:
@@ -179,26 +214,36 @@ class TesseractReader:
 
 # ---------------------------------------------------------------- ③ Urdu classifier
 
+def _letterbox(img: Image.Image, height: int, width: int) -> Image.Image:
+    """Resize keeping the aspect ratio, then pad with white (same as training)."""
+    img = ImageOps.contain(img, (width, height))
+    canvas = Image.new("RGB", (width, height), (255, 255, 255))
+    canvas.paste(img, ((width - img.width) // 2, (height - img.height) // 2))
+    return canvas
+
+
 class UrduClassifier:
+    """EfficientNet-B0 with one yes/no output per meaning (multi-label)."""
+
     def __init__(self, weights: Path, device: str):
-        from torchvision import transforms
-        from train_urdu import build_model
+        from torch import nn
+        from torchvision import models, transforms
         ckpt = torch.load(weights, map_location="cpu")
         self.labels = ckpt["labels"]
         self.size = (ckpt["height"], ckpt["width"])
         self.threshold = ckpt.get("threshold", 0.5)
         self.device = torch.device(device)
-        self.model = build_model(pretrained=False)
+        self.model = models.efficientnet_b0(weights=None)
+        self.model.classifier[1] = nn.Linear(self.model.classifier[1].in_features, len(self.labels))
         self.model.load_state_dict(ckpt["state_dict"])
         self.model.to(self.device).eval()
         self.tf = transforms.Compose([transforms.ToTensor(), transforms.Normalize(ckpt["mean"], ckpt["std"])])
 
     @torch.no_grad()
     def __call__(self, crops: list[Image.Image]) -> list[dict[str, float]]:
-        from train_urdu import letterbox
         if not crops:
             return []
-        x = torch.stack([self.tf(letterbox(c.convert("RGB"), *self.size)) for c in crops]).to(self.device)
+        x = torch.stack([self.tf(_letterbox(c.convert("RGB"), *self.size)) for c in crops]).to(self.device)
         probs = torch.sigmoid(self.model(x).float()).cpu().tolist()
         return [dict(zip(self.labels, p)) for p in probs]
 
@@ -214,8 +259,21 @@ class DrugList:
         # Names seen in real prescriptions (BHCP) are preferred over the long DRAP lists (brands + generics).
         # Putting generics in the preferred tier too was measured and was no better (213 vs 216 of 610).
         self.common = [r["name"] for r in rows if r.get("source", "bhcp") in self.COMMON_SOURCES]
+        self._known = set(self.names)
 
     COMMON_SOURCES = {"bhcp"}
+
+    def add(self, name: str, display: str | None = None) -> bool:
+        """Add a name a doctor confirmed (MedLock learns from verified prescriptions). It joins the
+        preferred tier, like names seen in BHCP prescriptions. Returns False if it was already listed."""
+        if not name or name in self._known:
+            return False
+        self._known.add(name)
+        self.display = {**self.display, name: display or name}
+        # New lists are swapped in whole, so a page being read at the same time sees either list.
+        self.names = self.names + [name]
+        self.common = self.common + [name]
+        return True
 
     PREFER_COMMON = 10   # a prescription name wins unless the register name scores this much higher
     REGISTER_MIN = 90    # a register-only name (DRAP) is used only when nearly identical to the reading
@@ -238,6 +296,80 @@ class DrugList:
             return register[0], float(register[1])
         return (common[0], float(common[1])) if common else (None, 0.0)
 
+    def best_match(self, name: str) -> tuple[str | None, float, str]:
+        """match() with two fixes for how names are written and read. Returns (match, score, name),
+        where name is the reading as cleaned (it may have lost a repeated ending).
+
+        - The reader sometimes repeats the end of a short word ("ventexex", "softin od od"). The
+          shortened reading is used only if it matches the list better, so a real name that ends in a
+          repeated chunk ("atenolol", "propranolol") is left alone.
+        - A release suffix (OD, SR, XR, ...) with no exact entry falls back to the plain name and keeps
+          the suffix: "softin od" -> "softin od" via "softin". An exact entry ("septran ds") still wins.
+        """
+        match, score = self.match(name)
+        short = drop_repeated_ending(name)
+        if short != name:
+            m2, s2 = self.match(short)
+            if s2 > score:
+                match, score, name = m2, s2, short
+        words = name.split()
+        if score < MATCH_ACCEPT and len(words) >= 2 and words[-1] in RELEASE_SUFFIXES:
+            base, base_score = self.match(" ".join(words[:-1]))
+            if base and base_score > score:
+                match, score = f"{base} {words[-1]}", base_score
+                if match not in self.display:
+                    self.display = {**self.display, match: f"{self.display.get(base, base)} {words[-1].upper()}"}
+        return match, score, name
+
+
+RELEASE_SUFFIXES = {"od", "sr", "xr", "er", "cr", "xl", "la", "mr", "ds", "cd"}
+
+# Words from the history / examination notes that the detector sometimes takes for a medicine name.
+CLINICAL_WORDS = {
+    "seizure", "seizures", "fever", "cough", "headache", "vomiting", "diarrhea", "diarrhoea", "history",
+    "diagnosis", "complaint", "complaints", "symptoms", "examination", "investigation", "investigations",
+    "follow", "review", "advice", "allergy", "allergies", "weight", "height", "temperature", "frequency",
+    "regression", "behaviour", "behavior", "speech", "walking", "milestones", "development", "performance",
+    "school", "weakness", "swelling", "nausea", "constipation", "infection", "appetite",
+}
+
+
+def not_a_medicine(text: str | None, drugs: "DrugList | None") -> str | None:
+    """Why a box the detector called a medicine is not one, or None if it may well be.
+
+    'amount': no name left once strengths and amounts are removed ("7ml", "5").
+    'word':   it starts with a history word ("seizure frequency", read as "seizx") and is not close
+              to any listed medicine. Only the first word counts, so "panadol for fever" stays.
+    """
+    name = normalize_drug_name(text or "")[0]
+    if sum(c.isalpha() for c in name) < 2:
+        return "amount"
+    if drugs and drugs.best_match(name)[1] >= MATCH_SUGGEST:
+        return None
+    first = name.split()[0]
+    if len(first) >= 4:
+        for w in CLINICAL_WORDS:
+            if len(first) <= len(w) + 1 and (
+                    fuzz.ratio(first, w) >= 80
+                    or (len(first) >= 0.6 * len(w) and fuzz.ratio(first, w[:len(first)]) >= 80)):
+                return "word"
+    return None
+
+
+def drop_repeated_ending(name: str) -> str:
+    """'softin od od' -> 'softin od', 'ventexex' -> 'ventex'; other names unchanged."""
+    words = name.split()
+    if len(words) >= 2 and words[-1] == words[-2]:
+        return " ".join(words[:-1])
+    if not words:
+        return name
+    last = words[-1]
+    for k in range(2, len(last) // 2 + 1):
+        chunk = last[-k:]
+        if chunk == last[-2 * k:-k] and sum(c.isalpha() for c in chunk) >= 2 and len(last) - k >= 3:
+            return " ".join(words[:-1] + [last[:-k]])
+    return name
+
 
 # ---------------------------------------------------------------- English dose meanings
 
@@ -259,14 +391,33 @@ _FREQ = {"bd": ["morning", "night"], "bid": ["morning", "night"], "tds": ["morni
 _SLOTS = re.compile(r"(?<![\d/])([\d½]+)\s*[+\-x×]\s*([\d½]+)(?:\s*[+\-x×]\s*([\d½]+))?(?![\d/])")
 
 
+def repair_plus_signs(text: str) -> str:
+    """'11111' -> '1+1+1', '111' -> '1+1'.
+
+    The reader squeezes each crop into a square, so in a wide "1+1+1" the thin bar of each '+' mostly
+    disappears and the upright stroke is read as another '1' (on the test doses, 0 of 96 such doses
+    were read with their '+' signs). A reading made only of 1-like strokes is therefore taken as
+    that many slots: five strokes are "1+1+1", three are "1+1". Other readings are unchanged.
+    """
+    s = re.sub(r"\s", "", text or "")
+    if s and re.fullmatch(r"[1l|!i+]+", s):
+        if len(s) == 5:
+            return "1+1+1"
+        if len(s) == 3:
+            return "1+1"
+    return text
+
+
 def english_dose_meanings(text: str) -> list[str]:
     """Same meaning vocabulary as the Urdu classifier, from an English dose such as '1+0+1 after meal'."""
-    t = text.lower()
+    # The reader often drops the dash in "1-OD" / "1-HS": "1od" means the same as "1 od".
+    t = re.sub(r"([\d½])([a-z])", r"\1 \2", text.lower())
     found = {lab for lab, pat in _EN_DOSE_RULES if re.search(pat, t)}
     for word, labs in _FREQ.items():
         if re.search(rf"\b{word}\b", t):
             found.update(labs)
-    m = _SLOTS.search(t)
+    # "7ml + 7ml + 7ml" is read like "7+7+7": the unit does not change which times of day are meant.
+    m = _SLOTS.search(re.sub(r"([\d½])\s*(?:ml|cc|tsp|tabs?|caps?)\b", r"\1", t))
     if m:   # "1+0+1" = morning / noon / night, "1+1" = morning / night
         parts = [p for p in m.groups() if p is not None]
         slots = ["morning", "noon", "night"] if len(parts) == 3 else ["morning", "night"]
@@ -308,6 +459,36 @@ def link_doses(meds: list[Box], doses: list[Box], max_cost: float = 8.0) -> list
     return links
 
 
+def link_strengths(meds: list[Box], strengths: list[Box], max_gap: float = 6.0) -> list[int | None]:
+    """For each strength box ("(500mg)"), the medicine on the same row that it follows, or None."""
+    if not meds:
+        return [None] * len(strengths)
+    unit = statistics.median(m.h for m in meds) or 1.0
+    links: list[int | None] = []
+    for s in strengths:
+        best, best_gap = None, max_gap
+        for i, m in enumerate(meds):
+            overlap = max(0.0, min(s.y2, m.y2) - max(s.y1, m.y1)) / max(1.0, min(s.h, m.h))
+            if overlap < 0.3 or s.x2 <= m.x1:           # another row, or left of the name
+                continue
+            gap = max(0.0, s.x1 - m.x2) / unit
+            if gap < best_gap:
+                best, best_gap = i, gap
+        links.append(best)
+    return links
+
+
+def english_class(cls: str, text: str) -> str:
+    """Class an English box by what it says: '1+0+1' is a dose and '500mg' a strength, whatever the
+    detector called it (the training labels mixed these up). Other boxes keep their class."""
+    kind = english_kind(text or "")
+    if kind == "dose":
+        return "dosage_en"
+    if kind == "strength":
+        return "strength"
+    return cls
+
+
 def reading_order(boxes: list[Box]) -> list[Box]:
     """Top-to-bottom, then left-to-right within a row."""
     if not boxes:
@@ -338,11 +519,19 @@ def assemble(boxes: list[Box], drugs: DrugList | None) -> dict:
     meds = reading_order([b for b in boxes if b.cls == "medicine"])
     doses = [b for b in boxes if b.cls in ("dosage_en", "dosage_ur")]
     links = link_doses(meds, doses)
+    strengths = sorted((b for b in boxes if b.cls == "strength"), key=lambda b: b.x1)
+    strength_links = link_strengths(meds, strengths)
 
     items = []
     for i, m in enumerate(meds):
         name, strength = normalize_drug_name(m.text or "")
-        match, score = drugs.match(name) if drugs else (None, 0.0)
+        strength_box = None
+        if not strength:   # written beside the name, e.g. "Amoxil (500mg)"
+            for s, link in zip(strengths, strength_links):
+                if link == i and clean_strength(s.text or ""):
+                    strength, strength_box = clean_strength(s.text), s
+                    break
+        match, score, name = drugs.best_match(name) if drugs else (None, 0.0, name)
         my_doses = [d for d, link in zip(doses, links) if link == i]
         reasons = []
         if m.det_conf < MIN_DET_CONF:
@@ -368,6 +557,7 @@ def assemble(boxes: list[Box], drugs: DrugList | None) -> dict:
                 "match_name": match if score >= MATCH_SUGGEST else None,
                 "match_score": round(score, 1),
                 "box": [round(v) for v in m.box], "det_conf": round(m.det_conf, 3),
+                "strength_box": [round(v) for v in strength_box.box] if strength_box else None,
                 "read_conf": None if m.read_conf is None else round(m.read_conf, 3),
             },
             "doses": [_dose_json(d) for d in my_doses],
@@ -386,6 +576,8 @@ def assemble(boxes: list[Box], drugs: DrugList | None) -> dict:
 class RxPipeline:
     def __init__(self, detector: Detector | None, reader, urdu: UrduClassifier | None, drugs: DrugList | None):
         self.detector, self.reader, self.urdu, self.drugs = detector, reader, urdu, drugs
+        self.text_box_min_conf: float | None = None   # None: "text" boxes are not read (see read_boxes)
+        self.repair_plus = True                        # see repair_plus_signs
 
     @classmethod
     def load(cls, detector=DEFAULT_DETECTOR, reader=DEFAULT_READER, urdu=DEFAULT_URDU, drugs=None,
@@ -398,12 +590,43 @@ class RxPipeline:
         return cls(Detector(Path(detector), device) if need_detector else None, rd,
                    UrduClassifier(Path(urdu), device), DrugList(drugs) if drugs.exists() else None)
 
-    def read_boxes(self, img: Image.Image, boxes: list[Box]) -> list[Box]:
-        """Fill in text / meanings for boxes on an already prepared page."""
-        en = [b for b in boxes if b.cls in ("medicine", "dosage_en")]
+    def read_boxes(self, img: Image.Image, boxes: list[Box], reclassify: bool = True) -> list[Box]:
+        """Fill in text / meanings for boxes on an already prepared page.
+
+        With `reclassify`, number boxes are read too, and every English box except medicine names is
+        classed by its text (see english_class). Numbers that are neither a dose nor a strength are
+        not kept. A "medicine" that reads as an amount ("7ml") or a history word ("seizure") is not
+        kept as a medicine either (see not_a_medicine).
+
+        With `text_box_min_conf` set, "text" boxes are read too: the detector labels about a quarter
+        of English doses as text. One becomes a dose (or strength) if it reads like one and the reader
+        is at least that sure of the reading; the rest stay text and their reading is dropped.
+        """
+        read_text = reclassify and self.text_box_min_conf is not None
+        readable = ({"medicine", "dosage_en", "strength"} | ({"numeric"} if reclassify else set())
+                    | ({"text"} if read_text else set()))
+        en = [b for b in boxes if b.cls in readable]
         for b, (text, conf) in zip(en, self.reader([crop(img, b) for b in en])):
-            b.text, b.read_conf = text, (conf if not isinstance(self.reader, TesseractReader) else None)
-            if b.cls == "dosage_en":
+            b.raw_text = text
+            if self.repair_plus and b.cls != "medicine":
+                text = repair_plus_signs(text)
+            b.text = text
+            b.read_conf = conf if not isinstance(self.reader, TesseractReader) else None
+            if reclassify and b.cls == "text":
+                cls = english_class("text", text)
+                if b.read_conf is None or b.read_conf >= self.text_box_min_conf:
+                    b.cls = cls
+            elif reclassify and b.cls != "medicine":
+                b.cls = english_class(b.cls, text)
+            elif reclassify:
+                why = not_a_medicine(text, self.drugs)
+                if why == "amount":
+                    b.cls = english_class("numeric", text)
+                elif why == "word":
+                    b.cls = "text"
+            if b.cls in ("numeric", "text"):
+                b.text, b.read_conf = None, None
+            elif b.cls == "dosage_en":
                 b.meanings = english_dose_meanings(text)
         ur = [b for b in boxes if b.cls == "dosage_ur"]
         if self.urdu:

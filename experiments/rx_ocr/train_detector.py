@@ -1,6 +1,6 @@
 """① Train the YOLO detector that finds boxes on a prescription page.
 
-Classes: medicine, dosage_en, dosage_ur, numeric, text (see bhcp_common.DETECTOR_CLASSES).
+Classes: medicine, dosage_en, dosage_ur, numeric, text, strength (see bhcp_common.DETECTOR_CLASSES).
 Starts from YOLO11s pretrained on COCO and fine-tunes on the masked BHCP pages.
 Horizontal flips are turned off because flipped handwriting is not realistic.
 
@@ -41,6 +41,8 @@ def main() -> None:
     ap.add_argument("--cache", default="ram", choices=["ram", "disk", "none"],
                     help="keep decoded images in RAM (about 1.5 GB) so a slow disk doesn't slow training")
     ap.add_argument("--name", default="detector")
+    ap.add_argument("--project", type=Path, default=HERE / "runs",
+                    help="where runs are saved (e.g. a Drive folder on Colab, so a disconnect loses nothing)")
     args = ap.parse_args()
 
     # A copy of data.yaml with an absolute path, so the run works from any folder.
@@ -56,16 +58,16 @@ def main() -> None:
         data=str(data_yaml), epochs=args.epochs, patience=args.patience, imgsz=args.imgsz,
         batch=args.batch, device=args.device, workers=args.workers, amp=True, seed=42,
         cache=False if args.cache == "none" else args.cache,
-        project=str(HERE / "runs"), name=args.name, exist_ok=True,
+        project=str(args.project), name=args.name, exist_ok=True,
         fliplr=0.0, flipud=0.0, degrees=2.0, cos_lr=True, close_mosaic=10, plots=True,
     )
 
-    best = HERE / "runs" / args.name / "weights" / "best.pt"
+    best = args.project / args.name / "weights" / "best.pt"
     args.out.mkdir(parents=True, exist_ok=True)
     shutil.copy2(best, args.out / "best.pt")
 
     metrics = YOLO(str(best)).val(data=str(data_yaml), split="test", imgsz=args.imgsz, batch=args.batch,
-                                  device=args.device, project=str(HERE / "runs"), name=f"{args.name}_test",
+                                  device=args.device, project=str(args.project), name=f"{args.name}_test",
                                   exist_ok=True)
     per_class = {DETECTOR_CLASSES[c]: round(float(metrics.box.ap50[i]), 4)
                  for i, c in enumerate(metrics.box.ap_class_index)}
