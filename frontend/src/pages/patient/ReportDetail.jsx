@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Download, ShieldCheck, ExternalLink } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { Download, ShieldCheck, ExternalLink, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
 import IntegrityCheck from "../../components/IntegrityCheck";
@@ -20,6 +20,7 @@ import { imagingDownloadName } from "../../utils/imaging";
 import StatusPill from "../../components/ui/StatusPill";
 import { sourceLabel } from "../../adapters/patientStory";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { parseServerDate } from "../../utils/dates";
 
 function BlockchainBadge({ logs }) {
@@ -36,8 +37,12 @@ function BlockchainBadge({ logs }) {
 function ReportDetail() {
   const { id } = useParams();
   const { token } = useAuth();
+  const navigate = useNavigate();
 
   const [report, setReport] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [blockchainLogs, setBlockchainLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -128,6 +133,20 @@ function ReportDetail() {
     }
   };
 
+  // ── Delete Report ────────────────────────────────────
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await api.delete(`/reports/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      navigate("/patient/reports", { replace: true });
+    } catch (err) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      setDeleteError(err.response?.data?.detail || "Could not delete this record. Please try again.");
+    }
+  };
+
   const formatDate = (dateStr) =>
     parseServerDate(dateStr).toLocaleDateString("en-PK", {
       day: "numeric", month: "long", year: "numeric",
@@ -168,12 +187,19 @@ function ReportDetail() {
               Uploaded {formatDate(report.uploaded_at || report.upload_date)}
             </p>
             <p className="text-sm text-muted">{sourceLabel(report.upload_source)}</p>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm font-semibold text-bad-ink">{deleteError}</p>
+            )}
           </div>
           <div className="flex flex-col items-start gap-3 sm:items-end">
             <BlockchainBadge logs={blockchainLogs} />
             <button type="button" onClick={handleDownload} className="btn btn-secondary btn-sm">
               <Download aria-hidden="true" size={16} />
               Download original
+            </button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="btn btn-sm border-bad bg-transparent text-bad-ink hover:bg-bad-subtle">
+              <Trash2 aria-hidden="true" size={16} />
+              Delete this record
             </button>
           </div>
         </div>
@@ -251,6 +277,20 @@ function ReportDetail() {
           }
         />
       </section>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this record?"
+        confirmLabel="Delete record"
+        tone="danger"
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      >
+        The file, its extracted results and any messages about it will be removed from MedLock for good.
+        Doctors who had access will no longer see it. A "deleted" entry stays on the blockchain, which cannot be
+        erased.
+      </ConfirmDialog>
     </div>
   );
 }

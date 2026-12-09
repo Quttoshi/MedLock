@@ -327,7 +327,7 @@ AUDIT_CATEGORIES = {
     "accounts": ("register", "email_verified", "login", "logout", "identity_updated"),
     "reports": (
         "report_upload", "mc_report_upload", "imaging_upload", "mc_imaging_upload",
-        "report_approved", "report_rejected", "integrity_verified",
+        "report_approved", "report_rejected", "report_deleted", "integrity_verified",
         "lab_result_confirmed", "lab_result_corrected",
         "prescription_corrected", "prescription_verified",
     ),

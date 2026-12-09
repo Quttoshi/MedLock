@@ -257,31 +257,27 @@ def approve_report(
     return {"message": "Report approved"}
 
 
-@router.patch("/{report_id}/reject")
-def reject_report(
-    report_id: str,
-    request: Request = None,
-    current_user: User = Depends(require_role(["patient"])),
-    db: Session = Depends(get_db),
-):
+def _get_own_report(report_id: str, current_user: User, db: Session) -> MedicalReport:
     patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found")
+    try:
+        parsed_id = uuid.UUID(report_id)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
     report = db.query(MedicalReport).filter(
-        MedicalReport.id == uuid.UUID(report_id),
+        MedicalReport.id == parsed_id,
         MedicalReport.patient_id == patient.id,
     ).first()
     if not report:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
-    if report.upload_source == "patient":
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot reject a self-uploaded report")
+    return report
 
-    _notify_uploading_center(
-        db, report, "report_consent_rejected",
-        f"{current_user.full_name or 'The patient'} rejected your report '{report.original_filename}'. "
-        "It was not added to their medical record and has been deleted.",
-    )
-    # The on-chain delete event outlives the report; its local log row is removed with it.
+
+def _remove_report(report: MedicalReport, current_user: User, db: Session, request: Request, action: str) -> None:
+    """Delete a report, its stored file(s) and (through the database cascade) its results, readings,
+    threads and local blockchain rows. A "delete" event is written on chain first; it outlives the report."""
+    report_id = report.id
     try:
         blockchain_log(report.id, report.file_hash_sha256, "delete", db)
     except Exception:
@@ -298,13 +294,52 @@ def reject_report(
     db.commit()
     log_action(
         db,
-        action="report_rejected",
+        action=action,
         performed_by=current_user.id,
         entity_type="medical_report",
-        entity_id=uuid.UUID(report_id),
+        entity_id=report_id,
         request=request,
     )
+
+
+@router.patch("/{report_id}/reject")
+def reject_report(
+    report_id: str,
+    request: Request = None,
+    current_user: User = Depends(require_role(["patient"])),
+    db: Session = Depends(get_db),
+):
+    report = _get_own_report(report_id, current_user, db)
+    if report.upload_source == "patient":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot reject a self-uploaded report")
+
+    _notify_uploading_center(
+        db, report, "report_consent_rejected",
+        f"{current_user.full_name or 'The patient'} rejected your report '{report.original_filename}'. "
+        "It was not added to their medical record and has been deleted.",
+    )
+    _remove_report(report, current_user, db, request, "report_rejected")
     return {"message": "Report rejected and removed"}
+
+
+@router.delete("/{report_id}")
+def delete_report(
+    report_id: str,
+    request: Request = None,
+    current_user: User = Depends(require_role(["patient"])),
+    db: Session = Depends(get_db),
+):
+    """Delete one of the patient's own records, whoever uploaded it."""
+    report = _get_own_report(report_id, current_user, db)
+
+    if report.upload_source == "medical_center":
+        _notify_uploading_center(
+            db, report, "report_consent_rejected",
+            f"{current_user.full_name or 'The patient'} deleted the report '{report.original_filename}' "
+            "from their medical record.",
+        )
+    _remove_report(report, current_user, db, request, "report_deleted")
+    return {"message": "Report deleted"}
 
 
 @router.post("/{report_id}/blockchain/confirm")
