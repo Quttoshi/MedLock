@@ -2,7 +2,8 @@ import {
   CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  dayTime, flagTone, flagWord, formatDay, formatMonth, formatValue, scaleFor, timeDomain,
+  breakGaps, dayTime, flagTone, flagWord, formatDay, formatMonth, formatRange, formatValue, mergeSameDay,
+  provenanceText, rangeSourceText, rangeSteps, scaleFor, timeDomain,
 } from "../../utils/results";
 import "../../styles/charts.css";
 
@@ -15,15 +16,29 @@ const POINT = { ok: "viz-pt-series", warn: "viz-pt-warn", bad: "viz-pt-bad" };
 function PointTooltip({ active, payload, unit, decimals }) {
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
+  if (p.gap) return null;
+  // Results from the same day share a point; each one is listed.
+  const list = p.same_day?.length > 1 ? p.same_day : [p];
   return (
-    <div className="card card-lift px-3 py-2 text-xs">
-      <p className="font-bold text-ink">
-        {formatValue(p.value, decimals)} {unit}
-      </p>
-      <p className="text-muted">{formatDay(p.date)}{p.lab_name ? ` · ${p.lab_name}` : ""}</p>
-      <p className="text-muted">{flagWord(p.flag)}</p>
-      {p.derived_from && <p className="text-muted">Calculated from {p.derived_from}</p>}
-      {!p.trusted && <p className="font-semibold text-warn-ink">Not yet checked</p>}
+    <div className="card card-lift max-w-[260px] px-3 py-2 text-xs">
+      <p className="font-semibold text-muted">{formatDay(p.date)}</p>
+      {list.map((r) => {
+        const range = formatRange(r.ref_low, r.ref_high, decimals);
+        return (
+          <div key={r.id} className="mt-1.5">
+            <p className="font-bold text-ink">
+              {formatValue(r.value, decimals)} {unit} <span className="font-normal text-muted">{flagWord(r.flag)}</span>
+            </p>
+            {r.lab_name && <p className="text-muted">{r.lab_name}</p>}
+            {range && (
+              <p className="text-muted">
+                Range {range} ({rangeSourceText(r.ref_source) || "range"})
+              </p>
+            )}
+            <p className={r.trusted ? "text-muted" : "font-semibold text-warn-ink"}>{provenanceText(r)}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -36,27 +51,43 @@ function PointTooltip({ active, payload, unit, decimals }) {
  * `compact` draws a small sparkline without axes for cards.
  */
 export default function TrendChart({ test, points, height = 240, compact = false, xDomain, showKey = true }) {
-  const data = (points ?? test.points ?? []).map((p) => ({ ...p, t: dayTime(p.date) }));
-  if (!data.length) return null;
-  const latest = data[data.length - 1];
-  const low = latest.ref_low ?? test.standard_range?.low ?? null;
-  const high = latest.ref_high ?? test.standard_range?.high ?? null;
+  const std = test.standard_range;
+  // Same-day results share one point. A result with no range of its own gets the standard one.
+  const real = mergeSameDay(points ?? test.points ?? []).map((p) => {
+    const bare = p.ref_low == null && p.ref_high == null;
+    return {
+      ...p,
+      t: dayTime(p.date),
+      ref_low: bare ? std?.low ?? null : p.ref_low,
+      ref_high: bare ? std?.high ?? null : p.ref_high,
+    };
+  });
+  if (!real.length) return null;
+  const domain = xDomain ?? timeDomain(real);
+  const data = breakGaps(real);
+  const latest = real[real.length - 1];
+  const low = latest.ref_low;
+  const high = latest.ref_high;
   const bands = test.bands ?? [];
-  const { min, max } = scaleFor({ values: data.map((p) => p.value), low, high, bands, action: test.action });
+  // Each result is shaded against the range of its own report, so the band steps where the range changed.
+  const steps = bands.length ? [] : rangeSteps(real, domain);
+  const { min, max } = scaleFor({
+    values: [...real.map((p) => p.value), ...steps.flatMap((s) => [s.low, s.high])],
+    low, high, bands, action: test.action,
+  });
   const decimals = test.decimals ?? 1;
-  const hasRange = low != null || high != null || bands.length > 0;
-  const anyUnchecked = data.some((p) => !p.trusted);
+  const hasRange = steps.length > 0 || bands.length > 0;
+  const anyUnchecked = real.some((p) => !p.trusted);
+  const hasGap = data.some((p) => p.gap);
 
   // With no range to show, shade nothing. Falling back to the whole plot would
   // paint every value as "in range", which is worse than no shading at all.
   const areas = bands.length
     ? bands.map((b) => ({ y1: Math.max(min, b.low ?? min), y2: Math.min(max, b.high ?? max), tone: b.tone }))
-    : hasRange
-      ? [{ y1: low ?? min, y2: high ?? max, tone: "ok" }]
-      : [];
+    : steps.map((s) => ({ x1: s.from, x2: s.to, y1: s.low ?? min, y2: s.high ?? max, tone: "ok" }));
 
   const renderDot = ({ cx, cy, payload, index }) => {
-    if (cx == null || cy == null) return null;
+    if (cx == null || cy == null || payload.gap) return null;
     const last = index === data.length - 1;
     // The current value is the one the reader is looking for, so it is bigger.
     const r = compact ? (last ? 4 : 3) : last ? 5.5 : 4;
@@ -71,7 +102,7 @@ export default function TrendChart({ test, points, height = 240, compact = false
     );
   };
 
-  const description = `${test.name} over time: ${data
+  const description = `${test.name} over time: ${real
     .map((p) => `${formatValue(p.value, decimals)} on ${formatDay(p.date)}`)
     .join(", ")}`;
 
@@ -86,6 +117,8 @@ export default function TrendChart({ test, points, height = 240, compact = false
               .map((a, i) => (
                 <ReferenceArea
                   key={i}
+                  x1={a.x1}
+                  x2={a.x2}
                   y1={a.y1}
                   y2={a.y2}
                   ifOverflow="hidden"
@@ -96,7 +129,7 @@ export default function TrendChart({ test, points, height = 240, compact = false
               dataKey="t"
               type="number"
               scale="time"
-              domain={xDomain ?? timeDomain(data)}
+              domain={domain}
               tickFormatter={formatMonth}
               hide={compact}
               tickLine={false}
@@ -141,9 +174,10 @@ export default function TrendChart({ test, points, height = 240, compact = false
           {hasRange && (
             <span>
               <i className="viz-key-band" aria-hidden="true" />
-              {bands.length ? "Guideline bands" : "Normal range"}
+              {bands.length ? "Guideline bands" : steps.length > 1 ? "Normal range (from each report)" : "Normal range"}
             </span>
           )}
+          {hasGap && <span>Line breaks where results are over a year apart</span>}
           {anyUnchecked && (
             <span>
               <i className="viz-key-open" aria-hidden="true" />

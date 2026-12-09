@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, CircleDashed } from "lucide-react";
 import StatusPill from "../ui/StatusPill";
-import { resultTone } from "../../utils/results";
+import { formatRange, rangeSourceText, resultTone } from "../../utils/results";
 
 /**
  * Plain words for a result ("In range", "Slightly low", "Prediabetes"), with an icon
@@ -25,5 +25,20 @@ export function UncheckedPill() {
     <StatusPill tone="plain" icon={CircleDashed}>
       Not yet checked
     </StatusPill>
+  );
+}
+
+// Which range a result was compared with, and where it came from. Guideline tests show their
+// bands instead.
+export function RangeNote({ latest, decimals, bands }) {
+  if (bands?.length) return null;
+  const range = formatRange(latest.ref_low, latest.ref_high, decimals);
+  if (!range) return null;
+  const source = rangeSourceText(latest.ref_source);
+  return (
+    <p className="mt-1 text-xs text-muted">
+      Range {range}
+      {source ? `, ${source}` : ""}
+    </p>
   );
 }

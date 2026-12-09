@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { getMyTrends } from "../../api/results";
 import FilterChips from "../../components/ui/FilterChips";
 import TestCard from "../../components/results/TestCard";
-import { DISCLAIMER } from "../../utils/results";
+import { DISCLAIMER, countResults, countText, statusExplanation } from "../../utils/results";
 
 // Health trends: every test read from the patient's lab reports, grouped by body
 // system, with where each value sits and how it has moved.
@@ -25,6 +25,10 @@ function HealthTrends() {
 
   const panels = data?.panels ?? [];
   const shown = panel === "all" ? panels : panels.filter((p) => p.code === panel);
+  const everyTest = panels.flatMap((p) => p.tests);
+  const overall = countResults(everyTest);
+  // Wording that is MedLock's own is explained once, under the cards that use it.
+  const explanations = [...new Set(shown.flatMap((p) => p.tests.map((t) => statusExplanation(t.status_label))))].filter(Boolean);
   const choosePanel = (value) => setParams(value === "all" ? {} : { panel: value }, { replace: true });
 
   return (
@@ -62,7 +66,18 @@ function HealthTrends() {
             </div>
           )}
 
-          <div className="mt-6">
+          <p className="mt-6 text-sm text-ink-soft">
+            <strong className="text-ink">{overall.total} {overall.total === 1 ? "test" : "tests"}:</strong>{" "}
+            {countText(overall)}
+          </p>
+          {overall.unchecked > 0 && (
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">
+              "Not yet checked" results were read from a photo or scan and may be misread, so they are not counted as
+              in or out of range. Open the test to check them against your report.
+            </p>
+          )}
+
+          <div className="mt-4">
             <FilterChips
               label="Body system"
               value={panel}
@@ -78,9 +93,7 @@ function HealthTrends() {
             <section key={p.code} aria-labelledby={`panel-${p.code}`} className="mt-8">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h2 id={`panel-${p.code}`} className="display text-xl text-ink">{p.name}</h2>
-                <p className="text-sm text-muted">
-                  {p.in_range} in range{p.outside ? `, ${p.outside} outside` : ""}
-                </p>
+                <p className="text-sm text-muted">{countText(countResults(p.tests))}</p>
               </div>
               <div className="mt-3 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {p.tests.map((t) => (
@@ -88,6 +101,10 @@ function HealthTrends() {
                 ))}
               </div>
             </section>
+          ))}
+
+          {explanations.map((text) => (
+            <p key={text} className="mt-6 max-w-2xl text-xs leading-5 text-muted">{text}</p>
           ))}
         </>
       )}

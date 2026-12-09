@@ -6,10 +6,12 @@ import { getMyTest } from "../../api/results";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import RangeBar from "../../components/results/RangeBar";
 import TrendChart from "../../components/results/TrendChart";
-import ResultStatus, { UncheckedPill } from "../../components/results/ResultStatus";
+import ResultStatus, { RangeNote, UncheckedPill } from "../../components/results/ResultStatus";
 import ChangeChip from "../../components/results/ChangeChip";
 import ConfirmValue from "../../components/results/ConfirmValue";
-import { DISCLAIMER, bandFor, flagWord, formatDay, formatRange, formatValue } from "../../utils/results";
+import {
+  DISCLAIMER, bandFor, flagWord, formatDay, formatRange, formatValue, provenanceText, rangeSourceText, statusExplanation,
+} from "../../utils/results";
 
 // One test: its full history on a chart and in a table, with the report each value
 // came from, and a way to check values read automatically.
@@ -84,6 +86,10 @@ function TestDetail() {
                 action={test.action}
               />
             </div>
+            <RangeNote latest={latest} decimals={test.decimals} bands={test.bands} />
+            {statusExplanation(test.status_label) && (
+              <p className="mt-2 max-w-xl text-xs leading-5 text-muted">{statusExplanation(test.status_label)}</p>
+            )}
             <ChangeChip change={test.change} decimals={test.decimals} />
           </>
         )}
@@ -93,8 +99,9 @@ function TestDetail() {
         <section className="card card-pad" aria-labelledby="chart-heading">
           <h2 id="chart-heading" className="display text-xl text-ink">Over time</h2>
           <p className="mt-1 text-sm text-muted">
-            The shaded area is the {test.bands.length ? "guideline bands" : "lab's normal range"}. Hollow points are
-            values not yet checked.
+            The shaded area is the {test.bands.length ? "guideline bands" : "normal range for each result (printed on its report, or the standard adult range)"}.
+            Hollow points are values not yet checked. Results from the same day share one point, and the line breaks
+            where results are more than a year apart.
           </p>
           <div className="mt-4">
             <TrendChart test={test} height={280} />
@@ -126,9 +133,15 @@ function TestDetail() {
                       {bandFor(test.bands, p.value) && (
                         <span className="block text-xs text-muted">{bandFor(test.bands, p.value).label}</span>
                       )}
+                      {!p.derived_from && p.status === "unconfirmed" && (
+                        <span className="block text-xs text-muted">{provenanceText(p)}</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-3 text-muted">
                       {formatRange(p.ref_low, p.ref_high, test.decimals)}
+                      {rangeSourceText(p.ref_source) && (
+                        <span className="block text-xs">{rangeSourceText(p.ref_source)}</span>
+                      )}
                     </td>
                     <td className="py-3 pr-3 text-muted">{p.lab_name || "Unknown"}</td>
                     <td className="py-3">
