@@ -12,6 +12,7 @@ from app.services.storage_service import upload_file, delete_file
 from app.services.notification_service import create_notification
 from app.services.ocr_service import run_ocr
 from app.services import prescription_service as prescriptions
+from app.services import upload_guard
 from app.services.blockchain_service import log_event as blockchain_log
 
 logger = logging.getLogger(__name__)
@@ -31,14 +32,14 @@ def upload_report(file: UploadFile, report_type: str, current_user: User, db: Se
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF, JPEG, PNG, TIFF, DOC, and DOCX files are allowed")
 
-    file_bytes = file.file.read()
-
-    if len(file_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File size must not exceed 10 MB")
-
     patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found")
+
+    upload_guard.check_daily_limit(db, patient_id=patient.id)
+    file_bytes = upload_guard.read_limited(file, MAX_FILE_SIZE)
+    kind = upload_guard.verify_file_type(file_bytes, file.content_type, file.filename)
+    upload_guard.check_image_size(file_bytes, kind)
 
     file_hash = sha256_hash(file_bytes)
 

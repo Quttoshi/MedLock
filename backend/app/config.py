@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     # Upper bound on the fee per gas we are willing to pay, in gwei.
     BLOCKCHAIN_MAX_FEE_GWEI: float = 50.0
 
+    # Upload safety (PDF, photo and Word uploads; DICOM has its own limits below)
+    UPLOAD_MAX_MEGAPIXELS: int = 100
+    # Uploads allowed in any rolling 24 hours (also counts imaging uploads)
+    DAILY_UPLOAD_LIMIT_PATIENT: int = 30
+    DAILY_UPLOAD_LIMIT_CENTER: int = 200
+
     # Medical imaging (DICOM) uploads
     IMAGING_MAX_UPLOAD_MB: int = 300
     # Encrypted parts stay below Supabase's per-file limit (50 MB on the free plan).

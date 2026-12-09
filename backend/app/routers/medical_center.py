@@ -27,6 +27,7 @@ from app.services.doctor_verification_service import mark_verified
 from app.services.notification_service import create_notification
 from app.services.ocr_service import run_ocr
 from app.services import prescription_service as prescriptions
+from app.services import upload_guard
 from app.services.storage_service import upload_file, BUCKET_NAME
 
 ALLOWED_CONTENT_TYPES = {
@@ -155,9 +156,10 @@ def upload_report_for_patient(
             detail="Only PDF, JPEG, PNG, TIFF and Word (.doc, .docx) files are allowed",
         )
 
-    file_bytes = file.file.read()
-    if len(file_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File size must not exceed 10 MB")
+    upload_guard.check_daily_limit(db, medical_center_id=mc.id)
+    file_bytes = upload_guard.read_limited(file, MAX_FILE_SIZE)
+    kind = upload_guard.verify_file_type(file_bytes, file.content_type, file.filename)
+    upload_guard.check_image_size(file_bytes, kind)
 
     file_hash = sha256_hash(file_bytes)
 

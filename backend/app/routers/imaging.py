@@ -14,7 +14,7 @@ from app.models.medical_report import MedicalReport
 from app.models.patient import Patient
 from app.models.user import User
 from app.routers.medical_center import _get_mc
-from app.services import imaging_service
+from app.services import imaging_service, upload_guard
 from app.services import emergency_service as emergency
 from app.services.access_request_service import check_doctor_has_access, has_consented_access
 from app.services.patient_identity_service import find_patient
@@ -101,6 +101,7 @@ def upload_imaging(
     patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found")
+    upload_guard.check_daily_limit(db, patient_id=patient.id)
     report = imaging_service.create_imaging_upload(file, patient, db)
     background_tasks.add_task(imaging_service.process_study_by_id, report.imaging_study.id)
     log_action(
@@ -156,6 +157,7 @@ def mc_upload_imaging(
     """Upload a study for a patient (by email, or CNIC and date of birth); it joins their
     record only after they approve it."""
     mc = _get_mc(current_user, db)
+    upload_guard.check_daily_limit(db, medical_center_id=mc.id)
     patient = find_patient(db, email=patient_email, cnic=patient_cnic, date_of_birth=patient_dob)
     report = imaging_service.create_imaging_upload(file, patient, db, medical_center=mc)
     background_tasks.add_task(imaging_service.process_study_by_id, report.imaging_study.id)
