@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     SUPABASE_URL: str
     SUPABASE_SERVICE_KEY: str
 
+    # Browser origins allowed to call the API (comma separated). Add the Vercel URL here.
+    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+
     # JWT
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str = "HS256"
