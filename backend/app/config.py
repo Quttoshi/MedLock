@@ -94,6 +94,16 @@ class Settings(BaseSettings):
     # Base URL of the web app, used to build the link in the confirmation email.
     FRONTEND_URL: str = "http://localhost:5173"
 
+    # Web addresses allowed to call the API from a browser (CORS), comma-separated.
+    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+    # Optional pattern for more addresses, e.g. a Vercel project's preview deployments:
+    # https://medlock-[a-z0-9-]+\.vercel\.app
+    CORS_ORIGIN_REGEX: str = ""
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     class Config:
         env_file = ".env"
 
