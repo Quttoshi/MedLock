@@ -6,10 +6,13 @@ import { getMyTest } from "../../api/results";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import RangeBar from "../../components/results/RangeBar";
 import TrendChart from "../../components/results/TrendChart";
-import ResultStatus, { UncheckedPill } from "../../components/results/ResultStatus";
+import ResultStatus, { RangeNote, UncheckedPill } from "../../components/results/ResultStatus";
 import ChangeChip from "../../components/results/ChangeChip";
 import ConfirmValue from "../../components/results/ConfirmValue";
-import { DISCLAIMER, bandFor, flagWord, formatDay, formatRange, formatValue } from "../../utils/results";
+import FilterChips from "../../components/ui/FilterChips";
+import {
+  CHART_WINDOWS, DISCLAIMER, bandFor, dayTime, flagWord, formatDay, formatRange, formatValue, provenanceText, rangeSourceText, statusExplanation, windowDomain,
+} from "../../utils/results";
 
 // One test: its full history on a chart and in a table, with the report each value
 // came from, and a way to check values read automatically.
@@ -20,6 +23,7 @@ function TestDetail() {
   const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   const [checking, setChecking] = useState(null);
+  const [period, setPeriod] = useState("all");
 
   useEffect(() => {
     if (!token) return;
@@ -44,6 +48,9 @@ function TestDetail() {
 
   const latest = test.latest;
   const history = [...test.points].reverse();
+  const months = CHART_WINDOWS.find((w) => w.value === period)?.months ?? null;
+  const domain = months ? windowDomain(months) : undefined;
+  const chartPoints = domain ? test.points.filter((p) => dayTime(p.date) >= domain[0]) : test.points;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -84,6 +91,10 @@ function TestDetail() {
                 action={test.action}
               />
             </div>
+            <RangeNote latest={latest} decimals={test.decimals} bands={test.bands} />
+            {statusExplanation(test.status_label) && (
+              <p className="mt-2 max-w-xl text-xs leading-5 text-muted">{statusExplanation(test.status_label)}</p>
+            )}
             <ChangeChip change={test.change} decimals={test.decimals} />
           </>
         )}
@@ -93,11 +104,26 @@ function TestDetail() {
         <section className="card card-pad" aria-labelledby="chart-heading">
           <h2 id="chart-heading" className="display text-xl text-ink">Over time</h2>
           <p className="mt-1 text-sm text-muted">
-            The shaded area is the {test.bands.length ? "guideline bands" : "lab's normal range"}. Hollow points are
-            values not yet checked.
+            The shaded area is the {test.bands.length ? "guideline bands" : "normal range for each result (printed on its report, or the standard adult range)"}.
+            Hollow points are values not yet checked. Results from the same day share one point, and the line breaks
+            where results are more than a year apart.
           </p>
           <div className="mt-4">
-            <TrendChart test={test} height={280} />
+            <FilterChips label="Time period" value={period} onChange={setPeriod} options={CHART_WINDOWS} />
+          </div>
+          <div className="mt-4">
+            {chartPoints.length ? (
+              <TrendChart
+                test={test}
+                points={chartPoints}
+                height={280}
+                xDomain={domain}
+              />
+            ) : (
+              <p className="rounded-card bg-inset p-6 text-center text-sm text-muted">
+                No results in this period. Choose a longer one to see your earlier results.
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -126,9 +152,15 @@ function TestDetail() {
                       {bandFor(test.bands, p.value) && (
                         <span className="block text-xs text-muted">{bandFor(test.bands, p.value).label}</span>
                       )}
+                      {!p.derived_from && p.status === "unconfirmed" && (
+                        <span className="block text-xs text-muted">{provenanceText(p)}</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-3 text-muted">
                       {formatRange(p.ref_low, p.ref_high, test.decimals)}
+                      {rangeSourceText(p.ref_source) && (
+                        <span className="block text-xs">{rangeSourceText(p.ref_source)}</span>
+                      )}
                     </td>
                     <td className="py-3 pr-3 text-muted">{p.lab_name || "Unknown"}</td>
                     <td className="py-3">

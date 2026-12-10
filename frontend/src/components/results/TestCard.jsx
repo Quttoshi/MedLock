@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import RangeBar from "./RangeBar";
 import TrendChart from "./TrendChart";
-import ResultStatus, { UncheckedPill } from "./ResultStatus";
+import ResultStatus, { RangeNote, UncheckedPill } from "./ResultStatus";
 import ChangeChip from "./ChangeChip";
 import { formatDay, formatValue } from "../../utils/results";
 
@@ -48,6 +48,7 @@ export default function TestCard({ test, to }) {
         critical={test.critical}
         action={test.action}
       />
+      <RangeNote latest={latest} decimals={test.decimals} bands={test.bands} />
 
       {test.points.length > 1 && (
         <>
