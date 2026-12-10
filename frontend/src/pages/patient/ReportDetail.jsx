@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Download, ShieldCheck, ExternalLink } from "lucide-react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { Download, ShieldCheck, ExternalLink, Trash2, FileQuestion } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../api/axios";
 import IntegrityCheck from "../../components/IntegrityCheck";
@@ -20,9 +20,12 @@ import { imagingDownloadName } from "../../utils/imaging";
 import StatusPill from "../../components/ui/StatusPill";
 import { sourceLabel } from "../../adapters/patientStory";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { parseServerDate } from "../../utils/dates";
+import { CHECKING, NEEDS_CONFIRMATION, isHeld } from "../../utils/recordCheck";
 
-function BlockchainBadge({ logs }) {
+function BlockchainBadge({ logs, held }) {
+  if (held) return <StatusPill tone="plain">Not on the blockchain</StatusPill>;
   if (!logs || logs.length === 0) return null;
 
   const confirmed = logs.some((l) => l.status === "confirmed");
@@ -36,8 +39,14 @@ function BlockchainBadge({ logs }) {
 function ReportDetail() {
   const { id } = useParams();
   const { token } = useAuth();
+  const navigate = useNavigate();
 
   const [report, setReport] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
   const [blockchainLogs, setBlockchainLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -103,6 +112,43 @@ function ReportDetail() {
     fetchAll();
   }, [id, token]);
 
+  // A prescription is recorded once the models have read it, so refresh until that has happened.
+  const checking = report?.record_check === CHECKING;
+  useEffect(() => {
+    if (!checking) return undefined;
+    const headers = { Authorization: `Bearer ${token}` };
+    const timer = setInterval(async () => {
+      try {
+        const res = await api.get(`/reports/${id}`, { headers });
+        if (res.data.record_check !== CHECKING) {
+          setReport(res.data);
+          const chainRes = await api.get(`/reports/${id}/blockchain`, { headers });
+          setBlockchainLogs(chainRes.data);
+        }
+      } catch {
+        // Try again at the next tick.
+      }
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [checking, id, token]);
+
+  // ── Confirm that this is a medical record ────────────
+  const handleConfirmRecord = async () => {
+    setConfirming(true);
+    setConfirmError("");
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await api.post(`/reports/${id}/confirm-record`, {}, { headers });
+      setReport((r) => ({ ...r, record_check: res.data.record_check }));
+      const chainRes = await api.get(`/reports/${id}/blockchain`, { headers });
+      setBlockchainLogs(chainRes.data);
+    } catch (err) {
+      setConfirmError(err.response?.data?.detail || "Could not confirm this record. Please try again.");
+    } finally {
+      setConfirming(false);
+    }
+  };
+
   // ── Download Report ──────────────────────────────────
   const handleDownload = async () => {
     try {
@@ -125,6 +171,20 @@ function ReportDetail() {
       window.URL.revokeObjectURL(url);
     } catch {
       alert("Download failed. Please try again.");
+    }
+  };
+
+  // ── Delete Report ────────────────────────────────────
+  const handleDelete = async () => {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await api.delete(`/reports/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      navigate("/patient/reports", { replace: true });
+    } catch (err) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      setDeleteError(err.response?.data?.detail || "Could not delete this record. Please try again.");
     }
   };
 
@@ -168,16 +228,48 @@ function ReportDetail() {
               Uploaded {formatDate(report.uploaded_at || report.upload_date)}
             </p>
             <p className="text-sm text-muted">{sourceLabel(report.upload_source)}</p>
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm font-semibold text-bad-ink">{deleteError}</p>
+            )}
           </div>
           <div className="flex flex-col items-start gap-3 sm:items-end">
-            <BlockchainBadge logs={blockchainLogs} />
+            <BlockchainBadge logs={blockchainLogs} held={isHeld(report.record_check)} />
             <button type="button" onClick={handleDownload} className="btn btn-secondary btn-sm">
               <Download aria-hidden="true" size={16} />
               Download original
             </button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="btn btn-sm border-bad bg-transparent text-bad-ink hover:bg-bad-subtle">
+              <Trash2 aria-hidden="true" size={16} />
+              Delete this record
+            </button>
           </div>
         </div>
       </section>
+
+      {report.record_check === NEEDS_CONFIRMATION && (
+        <section className="card flex flex-wrap items-center gap-4 border-warn/40 bg-warn-subtle/40 p-5" aria-labelledby="record-heading">
+          <FileQuestion aria-hidden="true" size={24} className="flex-shrink-0 text-warn-ink" />
+          <div className="min-w-0 flex-1">
+            <h2 id="record-heading" className="text-base font-bold text-ink">We could not tell this is a medical record</h2>
+            <p className="mt-1 text-sm leading-6 text-ink-soft">
+              It is stored privately and encrypted, but it is not recorded on the blockchain. If it is a real medical
+              record, confirm it and it will be recorded. Otherwise you can delete it.
+            </p>
+            {confirmError && <p role="alert" className="mt-2 text-sm font-semibold text-bad-ink">{confirmError}</p>}
+          </div>
+          <button type="button" onClick={handleConfirmRecord} disabled={confirming} className="btn btn-primary btn-sm">
+            {confirming ? "Please wait..." : "This is a medical record"}
+          </button>
+        </section>
+      )}
+      {report.record_check === CHECKING && (
+        <section className="card flex items-center gap-4 p-5" aria-live="polite">
+          <FileQuestion aria-hidden="true" size={24} className="flex-shrink-0 text-muted" />
+          <p className="text-sm leading-6 text-ink-soft">
+            We are reading this prescription. It is recorded on the blockchain once medicines have been found in it.
+          </p>
+        </section>
+      )}
 
       {/* Imaging Study */}
       {report.report_type === "imaging" && (
@@ -251,6 +343,20 @@ function ReportDetail() {
           }
         />
       </section>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this record?"
+        confirmLabel="Delete record"
+        tone="danger"
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      >
+        The file, its extracted results and any messages about it will be removed from MedLock for good.
+        Doctors who had access will no longer see it. A "deleted" entry stays on the blockchain, which cannot be
+        erased.
+      </ConfirmDialog>
     </div>
   );
 }

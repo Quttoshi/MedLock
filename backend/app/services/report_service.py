@@ -12,7 +12,8 @@ from app.services.storage_service import upload_file, delete_file
 from app.services.notification_service import create_notification
 from app.services.ocr_service import run_ocr
 from app.services import prescription_service as prescriptions
-from app.services.blockchain_service import log_event as blockchain_log
+from app.services import record_check, record_status, upload_guard
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -31,14 +32,14 @@ def upload_report(file: UploadFile, report_type: str, current_user: User, db: Se
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF, JPEG, PNG, TIFF, DOC, and DOCX files are allowed")
 
-    file_bytes = file.file.read()
-
-    if len(file_bytes) > MAX_FILE_SIZE:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File size must not exceed 10 MB")
-
     patient = db.query(Patient).filter(Patient.user_id == current_user.id).first()
     if not patient:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient profile not found")
+
+    upload_guard.check_daily_limit(db, patient_id=patient.id)
+    file_bytes = upload_guard.read_limited(file, MAX_FILE_SIZE)
+    kind = upload_guard.verify_file_type(file_bytes, file.content_type, file.filename)
+    upload_guard.check_image_size(file_bytes, kind)
 
     file_hash = sha256_hash(file_bytes)
 
@@ -59,6 +60,8 @@ def upload_report(file: UploadFile, report_type: str, current_user: User, db: Se
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Storage upload failed: {str(e)}")
 
+    check = settings.RECORD_CHECK_ENABLED
+    is_prescription = prescriptions.is_prescription(report_type)
     report = MedicalReport(
         id=report_id,
         patient_id=patient.id,
@@ -69,26 +72,35 @@ def upload_report(file: UploadFile, report_type: str, current_user: User, db: Se
         file_hash_sha256=file_hash,
         upload_source="patient",
         is_approved=True,
+        # A prescription is recorded once the models have read it and found medicines.
+        record_check=record_status.CHECKING if check and is_prescription else None,
     )
     db.add(report)
     db.commit()
     db.refresh(report)
 
-    # Log upload event to blockchain (fire-and-forget, never blocks upload)
-    try:
-        blockchain_log(report.id, report.file_hash_sha256, "upload", db)
-    except Exception:
-        pass
+    if not check:
+        # Checking is off: record the upload straight away (never blocks the upload).
+        record_check.anchor(report, db)
 
     # Handwritten prescriptions go to the prescription models (read in the background);
     # everything else to the printed-report OCR, on the original (unencrypted) file bytes.
+    ocr_result = None
     try:
-        if prescriptions.is_prescription(report_type):
+        if is_prescription:
             prescriptions.queue(report, db)
         else:
-            run_ocr(report, file_bytes, db)
+            ocr_result = run_ocr(report, file_bytes, db)
     except Exception:
         logger.exception("Unexpected OCR failure for report %s", report.id)
+
+    # Only a file that looks like a medical record goes on the blockchain; the rest is kept
+    # privately until the patient confirms it. A failed OCR counts as "could not tell".
+    if check and not is_prescription:
+        try:
+            record_check.settle_text_report(report, ocr_result, db)
+        except Exception:
+            logger.exception("Record check failed for report %s", report.id)
 
     # Notify patient of successful upload
     try:

@@ -11,6 +11,7 @@ import CumulativeTable from "../../components/results/CumulativeTable";
 import DoctorTrends from "../../components/results/DoctorTrends";
 import Breadcrumbs from "../../components/ui/Breadcrumbs";
 import { formatDay } from "../../utils/results";
+import { doctorNote } from "../../utils/recordCheck";
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -144,6 +145,9 @@ function PatientReports() {
                   </td>
                   <td className="px-5 py-4">
                     <span className="pill pill-plain">{report.upload_source === "patient" ? "Patient" : "Medical center"}</span>
+                    {doctorNote(report.record_check) && (
+                      <span className="mt-1 block text-xs text-muted">{doctorNote(report.record_check)}</span>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <Link to={`/doctor/patients/${patientId}/reports/${report.id}/view`} className="btn btn-primary btn-sm">
